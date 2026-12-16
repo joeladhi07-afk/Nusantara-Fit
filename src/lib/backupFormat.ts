@@ -1,6 +1,6 @@
 // Format file cadangan NusantaraFit. Fungsi murni (tanpa I/O) agar mudah diuji.
 import type { BackupData } from '../store';
-import type { FoodLogEntry, HealthCondition, Profile, WaistEntry, WeightEntry, WorkoutLogEntry } from '../types';
+import type { CustomFood, FoodCategory, FoodLogEntry, HealthCondition, Profile, WaistEntry, WeightEntry, WorkoutLogEntry } from '../types';
 
 export const BACKUP_APP = 'NusantaraFit';
 export const BACKUP_FORMAT = 1;
@@ -19,6 +19,7 @@ export interface BackupSummary {
   foods: number;
   workouts: number;
   weights: number;
+  customFoods: number;
   days: number; // jumlah hari yang punya catatan makan
   skipped: number; // entri rusak yang dibuang
 }
@@ -46,7 +47,8 @@ const MEALS = ['sarapan', 'makan_siang', 'makan_malam', 'camilan'] as const;
 const GENDERS = ['pria', 'wanita'] as const;
 const GOALS = ['turun', 'jaga', 'naik'] as const;
 const ACTIVITIES = ['sangat_ringan', 'ringan', 'sedang', 'aktif', 'sangat_aktif'] as const;
-const CONDITIONS: readonly HealthCondition[] = ['hamil', 'menyusui', 'diabetes', 'jantung', 'ginjal', 'gangguan_makan'];
+const FOOD_CATEGORIES: readonly FoodCategory[] = ['makanan_pokok', 'lauk_hewani', 'lauk_nabati', 'sayur', 'buah', 'jajanan', 'minuman', 'makanan_jadi'];
+const CONDITIONS: readonly HealthCondition[] =['hamil', 'menyusui', 'diabetes', 'jantung', 'ginjal', 'gangguan_makan'];
 
 function parseProfile(v: unknown): Profile | null | undefined {
   if (v === null || v === undefined) return null;
@@ -125,6 +127,13 @@ export function parseBackup(text: string, defaults: BackupData): ParseResult {
     skipped,
   );
 
+  const customFoods = keep<CustomFood>(
+    d.customFoods,
+    (x) =>
+      isStr(x.id) && isStr(x.name) && isStr(x.portion) && oneOf(x.category, FOOD_CATEGORIES) && isNum(x.calories) && isNum(x.protein) && isNum(x.carbs) && isNum(x.fat) && isStr(x.createdAt),
+    skipped,
+  ).map((f) => ({ ...f, aliases: Array.isArray(f.aliases) ? f.aliases.filter(isStr) : undefined }));
+
   const water: Record<string, number> = {};
   if (isObj(d.water)) for (const [k, v] of Object.entries(d.water)) if (isDate(k) && isNum(v)) water[k] = v;
 
@@ -146,6 +155,7 @@ export function parseBackup(text: string, defaults: BackupData): ParseResult {
     mealPlanSeed: isNum(d.mealPlanSeed) ? d.mealPlanSeed : defaults.mealPlanSeed,
     ramadan,
     dailyBudget: isNum(d.dailyBudget) ? d.dailyBudget : null,
+    customFoods,
   };
 
   return {
@@ -157,6 +167,7 @@ export function parseBackup(text: string, defaults: BackupData): ParseResult {
       foods: foodLog.length,
       workouts: workouts.length,
       weights: weights.length,
+      customFoods: customFoods.length,
       days: new Set(foodLog.map((f) => f.date)).size,
       skipped: skipped.n,
     },

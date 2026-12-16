@@ -53,6 +53,7 @@ export default function ProfileScreen() {
       if (!res.ok) return notify('Tidak bisa dipulihkan', res.error);
       const s = res.summary;
       const parts = [`${s.foods} catatan makan (${s.days} hari)`, `${s.workouts} sesi olahraga`, `${s.weights} data berat`];
+      if (s.customFoods) parts.push(`${s.customFoods} makanan saya`);
       confirm(
         'Pulihkan cadangan?',
         `Cadangan milik ${s.name}${s.exportedAt ? `, dibuat ${fmtDateTime(s.exportedAt)}` : ''}: ${parts.join(', ')}.` +

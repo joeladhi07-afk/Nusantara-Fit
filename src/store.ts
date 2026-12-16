@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import type { FoodLogEntry, MealType, Profile, RamadanSettings, WaistEntry, WeightEntry, WorkoutLogEntry } from './types';
+import type { CustomFood, FoodLogEntry, MealType, Profile, RamadanSettings, WaistEntry, WeightEntry, WorkoutLogEntry } from './types';
 import { todayKey, uid } from './lib/calc';
 
 export interface ActiveProgram {
@@ -21,6 +21,7 @@ interface State {
   waist: WaistEntry[];
   ramadan: RamadanSettings;
   dailyBudget: number | null; // Rupiah per hari, null = tanpa batas
+  customFoods: CustomFood[]; // "Makanan saya"
   lastBackupAt: string | null; // ISO, waktu terakhir ekspor cadangan
   hydrated: boolean;
 
@@ -32,6 +33,9 @@ interface State {
   logWaist: (cm: number, date?: string) => void;
   setRamadan: (r: Partial<RamadanSettings>) => void;
   setDailyBudget: (rp: number | null) => void;
+  /** Simpan/ubah makanan buatan pengguna; mengembalikan id-nya. */
+  saveCustomFood: (f: Omit<CustomFood, 'id' | 'createdAt'>, id?: string) => string;
+  removeCustomFood: (id: string) => void;
   setWater: (date: string, glasses: number) => void;
   logWeight: (weightKg: number, date?: string) => void;
   addWorkout: (w: Omit<WorkoutLogEntry, 'id'>) => void;
@@ -61,6 +65,7 @@ const initial: BackupData = {
   waist: [],
   ramadan: { enabled: false, cityId: 'jakarta' },
   dailyBudget: null,
+  customFoods: [],
 };
 
 export const INITIAL_DATA: BackupData = initial;
@@ -101,6 +106,17 @@ export const useStore = create<State>()(
 
       setRamadan: (r) => set((s) => ({ ramadan: { ...s.ramadan, ...r } })),
       setDailyBudget: (rp) => set({ dailyBudget: rp }),
+
+      saveCustomFood: (f, id) => {
+        const finalId = id ?? `saya-${uid()}`;
+        set((s) => {
+          const existing = s.customFoods.find((c) => c.id === finalId);
+          const item: CustomFood = { ...f, id: finalId, createdAt: existing?.createdAt ?? new Date().toISOString() };
+          return { customFoods: existing ? s.customFoods.map((c) => (c.id === finalId ? item : c)) : [item, ...s.customFoods] };
+        });
+        return finalId;
+      },
+      removeCustomFood: (id) => set((s) => ({ customFoods: s.customFoods.filter((c) => c.id !== id) })),
 
       setWater: (date, glasses) => set((s) => ({ water: { ...s.water, [date]: Math.max(0, glasses) } })),
 

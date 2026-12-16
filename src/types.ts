@@ -75,6 +75,12 @@ export interface FoodItem {
   protein: number;
   carbs: number;
   fat: number;
+  aliases?: string[]; // nama lain/singkatan untuk pencarian, mis. ['nasgor']
+}
+
+/** Makanan buatan pengguna ("Makanan saya"), tersimpan di HP. */
+export interface CustomFood extends FoodItem {
+  createdAt: string; // ISO
 }
 
 export type MuscleGroup =

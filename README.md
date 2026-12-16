@@ -19,6 +19,8 @@ Aplikasi mobile (Android & iOS) untuk program diet dengan **resep sehat khas Nus
 | **Catat 1 ketuk** | Tombol "+ Catat" di saran menu, "↺ Ulangi kemarin" per waktu makan, daftar "⭐ Sering dicatat" |
 | **Lingkar pinggang** | Pencatatan & status obesitas sentral (> 90 cm pria / > 80 cm wanita) |
 | **Pengaman kesehatan** | Tanpa defisit kalori untuk usia < 18, BMI < 18,5, hamil, menyusui, riwayat gangguan makan; target berat ≥ BMI 18,5; laju dibatasi; peringatan diabetes/jantung/ginjal |
+| **Database makanan** | 290 makanan: menu warung & Padang, angkringan, makanan daerah dari Aceh sampai Papua, bahan dasar ber-satuan rumah tangga, minuman kekinian; pencarian dengan nama lain (nasgor, migor, kopsus) |
+| **⭐ Makanan saya** | Simpan, ubah, dan hapus makanan sendiri (porsi, kategori, gizi); ikut tampil di pencarian dan ikut dicadangkan |
 | **Cadangan data** | Ekspor ke file `.json` (bagikan ke WhatsApp/Drive) dan pulihkan dari file, dengan validasi isi |
 | **Menu sesuai budget** | Anggaran harian Rp25 rb–75 rb, rencana makan menyesuaikan dan menampilkan rata-rata biaya |
 

@@ -1,17 +1,18 @@
 import { useLocalSearchParams } from 'expo-router';
-import { goBack } from '../lib/nav';
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Button, Card, Chip, ChipRow, Field, Muted, Segmented, styles } from '../components/ui';
 import { foods } from '../data/foods';
 import { recipes } from '../data/recipes';
 import { todayKey } from '../lib/calc';
-import { notify } from '../lib/dialog';
+import { confirm, notify } from '../lib/dialog';
+import { searchFoods } from '../lib/foodSearch';
 import { FOOD_CATEGORY_LABEL } from '../lib/labels';
+import { goBack } from '../lib/nav';
 import { useMeals } from '../lib/useMeals';
 import { useStore } from '../store';
 import { colors } from '../theme';
-import type { FoodCategory, MealType } from '../types';
+import type { CustomFood, FoodCategory, MealType } from '../types';
 
 interface Pick {
   id: string;
@@ -21,9 +22,14 @@ interface Pick {
   protein: number;
   carbs: number;
   fat: number;
+  aliases?: string[];
+  mine?: boolean;
 }
 
+type Source = 'umum' | 'saya' | 'resep' | 'manual';
+
 const CATEGORIES = Object.keys(FOOD_CATEGORY_LABEL) as FoodCategory[];
+const EMPTY_FORM = { name: '', portion: '1 porsi', calories: '', protein: '', carbs: '', fat: '', category: 'makanan_jadi' as FoodCategory };
 
 function defaultMeal(ramadan: boolean): MealType {
   const h = new Date().getHours();
@@ -39,29 +45,40 @@ function defaultMeal(ramadan: boolean): MealType {
   return 'makan_malam';
 }
 
+const num = (s: string) => Number(s.replace(',', '.'));
+
 export default function AddFood() {
   const params = useLocalSearchParams<{ meal?: MealType; date?: string }>();
   const addFood = useStore((s) => s.addFood);
   const foodLog = useStore((s) => s.foodLog);
+  const customFoods = useStore((s) => s.customFoods);
+  const saveCustomFood = useStore((s) => s.saveCustomFood);
+  const removeCustomFood = useStore((s) => s.removeCustomFood);
   const meals = useMeals();
   const [meal, setMeal] = useState<MealType>(params.meal ?? defaultMeal(meals.ramadan));
-  const [source, setSource] = useState<'umum' | 'resep' | 'manual'>('umum');
+  const [source, setSource] = useState<Source>('umum');
   const [q, setQ] = useState('');
   const [cat, setCat] = useState<FoodCategory | null>(null);
   const [picked, setPicked] = useState<Pick | null>(null);
   const [servings, setServings] = useState('1');
-  const [manual, setManual] = useState({ name: '', calories: '', protein: '', carbs: '', fat: '' });
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [saveToMine, setSaveToMine] = useState(true);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const date = params.date ?? todayKey();
 
+  const mine: Pick[] = useMemo(() => customFoods.map((f) => ({ ...f, mine: true })), [customFoods]);
+
   const list: Pick[] = useMemo(() => {
-    const t = q.trim().toLowerCase();
     if (source === 'resep') {
-      return recipes
-        .filter((r) => !t || r.name.toLowerCase().includes(t))
-        .map((r) => ({ id: r.id, name: `${r.emoji} ${r.name}`, portion: '1 porsi resep', ...r.nutrition }));
+      const items = recipes.map((r) => ({ id: r.id, name: `${r.emoji} ${r.name}`, portion: '1 porsi resep', ...r.nutrition }));
+      return searchFoods(q, items);
     }
-    return foods.filter((f) => (!cat || f.category === cat) && (!t || f.name.toLowerCase().includes(t)));
-  }, [q, cat, source]);
+    if (source === 'saya') return searchFoods(q, mine);
+    // Makanan umum: makanan saya ikut dicari dan tampil lebih dulu
+    const general = foods.filter((f) => !cat || f.category === cat);
+    const own = customFoods.filter((f) => !cat || f.category === cat).map((f) => ({ ...f, mine: true }));
+    return searchFoods(q, [...own, ...general]);
+  }, [q, cat, source, mine, customFoods]);
 
   // "Sering dicatat": 8 makanan paling sering, nilai gizi per 1 porsi dari catatan terakhirnya
   const frequent = useMemo(() => {
@@ -91,16 +108,86 @@ export default function AddFood() {
     goBack();
   };
 
-  const saveManual = () => {
-    const kcal = Number(manual.calories);
-    if (!manual.name.trim() || !(kcal > 0)) return notify('Data belum lengkap', 'Isi nama makanan dan kalorinya.');
-    save({ id: 'manual', name: manual.name.trim(), portion: '1', calories: kcal, protein: Number(manual.protein) || 0, carbs: Number(manual.carbs) || 0, fat: Number(manual.fat) || 0 }, 1);
+  const switchSource = (v: Source) => {
+    setSource(v);
+    setPicked(null);
+    if (v !== 'manual') {
+      setEditingId(null);
+      setForm(EMPTY_FORM);
+    }
+  };
+
+  const startEdit = (f: CustomFood) => {
+    setEditingId(f.id);
+    setForm({
+      name: f.name,
+      portion: f.portion,
+      calories: String(f.calories),
+      protein: String(f.protein),
+      carbs: String(f.carbs),
+      fat: String(f.fat),
+      category: f.category,
+    });
+    setSaveToMine(true);
+    setSource('manual');
+    setPicked(null);
+  };
+
+  const askDelete = (f: Pick) =>
+    confirm('Hapus dari Makanan saya?', `"${f.name}" akan dihapus dari daftar. Catatan jurnal yang sudah ada tidak berubah.`, 'Hapus', () => {
+      removeCustomFood(f.id);
+      if (picked?.id === f.id) setPicked(null);
+    }, true);
+
+  /** Validasi form manual. Mengembalikan data makanan atau null (sudah memberi pesan). */
+  const readForm = () => {
+    const name = form.name.trim();
+    const calories = num(form.calories);
+    if (!name || !(calories > 0)) {
+      notify('Data belum lengkap', 'Isi nama makanan dan kalorinya.');
+      return null;
+    }
+    if (calories > 3000) {
+      notify('Kalori tidak wajar', 'Isi kalori untuk satu porsi (maks. 3000 kkal).');
+      return null;
+    }
+    const macro = (s: string) => Math.max(0, Math.round((num(s) || 0) * 10) / 10);
+    const item = {
+      name,
+      portion: form.portion.trim() || '1 porsi',
+      category: form.category,
+      calories: Math.round(calories),
+      protein: macro(form.protein),
+      carbs: macro(form.carbs),
+      fat: macro(form.fat),
+    };
+    const fromMacro = item.protein * 4 + item.carbs * 4 + item.fat * 9;
+    if (fromMacro > 0 && fromMacro > item.calories * 1.5) {
+      notify('Cek lagi angkanya', `Protein, karbo, dan lemak yang diisi setara ±${Math.round(fromMacro)} kkal, jauh di atas ${item.calories} kkal. Mungkin ada angka yang tertukar.`);
+      return null;
+    }
+    return item;
+  };
+
+  const submitForm = () => {
+    const item = readForm();
+    if (!item) return;
+    if (editingId) {
+      saveCustomFood(item, editingId);
+      notify('Tersimpan ✅', `"${item.name}" diperbarui di Makanan saya.`);
+      setEditingId(null);
+      setForm(EMPTY_FORM);
+      setSource('saya');
+      return;
+    }
+    const id = saveToMine ? saveCustomFood(item) : 'manual';
+    save({ ...item, id }, 1);
   };
 
   const header = (
     <View style={{ gap: 10, marginBottom: 6 }}>
       <Segmented value={meal} onChange={setMeal} options={meals.order.map((m) => ({ value: m, label: meals.label[m].replace('Makan ', '').replace('Setelah ', '') }))} />
-      {frequent.length > 0 && (
+      {frequent.length > 0 && !editingId && (
         <View style={{ gap: 6 }}>
           <Text style={{ fontWeight: '700', color: colors.text, fontSize: 13 }}>⭐ Sering dicatat — ketuk sekali untuk menambah</Text>
           <ChipRow>
@@ -124,18 +211,22 @@ export default function AddFood() {
       )}
       <Segmented
         value={source}
-        onChange={(v) => {
-          setSource(v);
-          setPicked(null);
-        }}
+        onChange={switchSource}
         options={[
-          { value: 'umum', label: 'Makanan umum' },
+          { value: 'umum', label: 'Umum' },
+          { value: 'saya', label: `Saya${customFoods.length ? ` (${customFoods.length})` : ''}` },
           { value: 'resep', label: 'Resep' },
-          { value: 'manual', label: 'Manual' },
+          { value: 'manual', label: editingId ? 'Ubah' : 'Baru' },
         ]}
       />
       {source !== 'manual' && (
-        <TextInput value={q} onChangeText={setQ} placeholder="🔍 Cari (mis. nasi padang, bakso)" placeholderTextColor={colors.muted} style={styles.input} />
+        <TextInput
+          value={q}
+          onChangeText={setQ}
+          placeholder={source === 'saya' ? '🔍 Cari di Makanan saya' : '🔍 Cari (mis. nasgor, soto, es teh)'}
+          placeholderTextColor={colors.muted}
+          style={styles.input}
+        />
       )}
       {source === 'umum' && (
         <ChipRow>
@@ -149,7 +240,7 @@ export default function AddFood() {
         <Card style={{ borderWidth: 2, borderColor: colors.primary }}>
           <Text style={{ fontWeight: '700', color: colors.text }}>{picked.name}</Text>
           <Muted>
-            {picked.portion} · {picked.calories} kkal
+            {picked.portion} · {picked.calories} kkal · P {picked.protein} g · K {picked.carbs} g · L {picked.fat} g
           </Muted>
           <Segmented value={servings} onChange={setServings} options={['0.5', '1', '1.5', '2', '3'].map((v) => ({ value: v, label: `${v.replace('.', ',')}×` }))} />
           <Button title={`Tambah · ${Math.round(picked.calories * Number(servings))} kkal`} onPress={() => save(picked, Number(servings))} />
@@ -159,29 +250,76 @@ export default function AddFood() {
   );
 
   if (source === 'manual') {
+    const set = (k: keyof typeof EMPTY_FORM) => (v: string) => setForm({ ...form, [k]: v });
     return (
-      <View style={{ flex: 1, backgroundColor: colors.bg, padding: 16, gap: 10 }}>
+      <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 16, gap: 10, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
         {header}
         <Card>
-          <Field label="Nama makanan" value={manual.name} onChangeText={(v) => setManual({ ...manual, name: v })} placeholder="mis. Pempek kapal selam" />
-          <Field label="Kalori (kkal)" value={manual.calories} onChangeText={(v) => setManual({ ...manual, calories: v })} keyboardType="numeric" />
+          <Text style={styles.h2}>{editingId ? '✏️ Ubah makanan saya' : '➕ Makanan baru'}</Text>
+          <Muted>Lihat label gizi di kemasan, atau perkirakan dari makanan serupa. Isi nilai untuk satu porsi.</Muted>
+          <Field label="Nama makanan" value={form.name} onChangeText={set('name')} placeholder="mis. Nasi bakar ibu kantin" />
+          <Field label="Ukuran porsi" value={form.portion} onChangeText={set('portion')} placeholder="mis. 1 bungkus (±300 g)" />
+          <Field label="Kalori per porsi (kkal)" value={form.calories} onChangeText={set('calories')} keyboardType="decimal-pad" />
           <View style={{ flexDirection: 'row', gap: 8 }}>
             {(['protein', 'carbs', 'fat'] as const).map((k) => (
               <View key={k} style={{ flex: 1 }}>
-                <Field
-                  label={k === 'protein' ? 'Protein (g)' : k === 'carbs' ? 'Karbo (g)' : 'Lemak (g)'}
-                  value={manual[k]}
-                  onChangeText={(v) => setManual({ ...manual, [k]: v })}
-                  keyboardType="numeric"
-                />
+                <Field label={k === 'protein' ? 'Protein (g)' : k === 'carbs' ? 'Karbo (g)' : 'Lemak (g)'} value={form[k]} onChangeText={set(k)} keyboardType="decimal-pad" />
               </View>
             ))}
           </View>
-          <Button title="Simpan" onPress={saveManual} />
+          <Text style={styles.label}>Kategori</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {CATEGORIES.map((c) => (
+              <Chip key={c} label={FOOD_CATEGORY_LABEL[c]} active={form.category === c} onPress={() => setForm({ ...form, category: c })} />
+            ))}
+          </View>
+          {!editingId && (
+            <Pressable onPress={() => setSaveToMine(!saveToMine)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
+              <View
+                style={{
+                  width: 22,
+                  height: 22,
+                  borderRadius: 6,
+                  borderWidth: 2,
+                  borderColor: colors.primary,
+                  backgroundColor: saveToMine ? colors.primary : 'transparent',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                {saveToMine && <Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>✓</Text>}
+              </View>
+              <Text style={{ color: colors.text, flex: 1 }}>⭐ Simpan ke Makanan saya agar lain kali tinggal pilih</Text>
+            </Pressable>
+          )}
+          <Button title={editingId ? 'Simpan perubahan' : 'Catat ke jurnal'} onPress={submitForm} />
+          {editingId && <Button title="Batal" variant="ghost" onPress={() => switchSource('saya')} />}
         </Card>
-      </View>
+      </ScrollView>
     );
   }
+
+  const empty =
+    source === 'saya' && !customFoods.length ? (
+      <Card>
+        <Text style={styles.h2}>⭐ Makanan saya masih kosong</Text>
+        <Muted>Simpan makanan yang sering kamu makan tapi tidak ada di daftar — masakan rumah, menu kantin, atau camilan kemasan — supaya lain kali cukup sekali ketuk.</Muted>
+        <Button title="➕ Tambah makanan saya" onPress={() => switchSource('manual')} />
+      </Card>
+    ) : (
+      <Card>
+        <Muted>Tidak ditemukan "{q}". Coba kata lain, atau tambahkan sebagai makanan baru.</Muted>
+        <Button
+          title="➕ Tambah sebagai makanan baru"
+          variant="outline"
+          onPress={() => {
+            const name = q.trim().replace(/\s+/g, ' ');
+            setForm({ ...EMPTY_FORM, name: name.charAt(0).toUpperCase() + name.slice(1) });
+            switchSource('manual');
+          }}
+        />
+      </Card>
+    );
 
   return (
     <FlatList
@@ -191,6 +329,7 @@ export default function AddFood() {
       keyExtractor={(f) => f.id}
       keyboardShouldPersistTaps="handled"
       ListHeaderComponent={header}
+      ListEmptyComponent={empty}
       renderItem={({ item }) => (
         <Pressable
           onPress={() => {
@@ -207,10 +346,28 @@ export default function AddFood() {
           }}
         >
           <View style={{ flex: 1 }}>
-            <Text style={{ fontWeight: '600', color: colors.text }}>{item.name}</Text>
+            <Text style={{ fontWeight: '600', color: colors.text }}>
+              {item.mine ? '⭐ ' : ''}
+              {item.name}
+            </Text>
             <Muted>{item.portion}</Muted>
           </View>
           <Text style={{ fontWeight: '700', color: colors.accent }}>{item.calories} kkal</Text>
+          {source === 'saya' && (
+            <View style={{ flexDirection: 'row', gap: 4 }}>
+              <Pressable
+                accessibilityLabel={`Ubah ${item.name}`}
+                hitSlop={6}
+                onPress={() => startEdit(customFoods.find((c) => c.id === item.id)!)}
+                style={{ padding: 6 }}
+              >
+                <Text>✏️</Text>
+              </Pressable>
+              <Pressable accessibilityLabel={`Hapus ${item.name}`} hitSlop={6} onPress={() => askDelete(item)} style={{ padding: 6 }}>
+                <Text>🗑️</Text>
+              </Pressable>
+            </View>
+          )}
         </Pressable>
       )}
     />
