@@ -3,7 +3,7 @@ import type { FoodItem } from '../types';
 export const foods: FoodItem[] = [
   // ===== Makanan pokok =====
   { id: 'nasi-putih', name: 'Nasi putih', portion: '1 centong (100 g)', category: 'makanan_pokok', calories: 130, protein: 2.7, carbs: 28, fat: 0.3 },
-  { id: 'nasi-putih-1-piring', name: 'Nasi putih', portion: '1 piring (200 g)', category: 'makanan_pokok', calories: 260, protein: 5.4, carbs: 56, fat: 0.6 },
+  { id: 'nasi-putih-1-piring', name: 'Nasi putih sepiring', portion: '1 piring (200 g)', category: 'makanan_pokok', calories: 260, protein: 5.4, carbs: 56, fat: 0.6 },
   { id: 'nasi-merah', name: 'Nasi merah', portion: '1 centong (100 g)', category: 'makanan_pokok', calories: 111, protein: 2.6, carbs: 23, fat: 0.9 },
   { id: 'lontong', name: 'Lontong', portion: '1 potong sedang (100 g)', category: 'makanan_pokok', calories: 110, protein: 2, carbs: 24, fat: 0.3 },
   { id: 'ketupat', name: 'Ketupat', portion: '1 buah kecil (100 g)', category: 'makanan_pokok', calories: 120, protein: 2.4, carbs: 26, fat: 0.4 },
@@ -115,4 +115,18 @@ export const foods: FoodItem[] = [
   { id: 'mie-goreng-jawa', name: 'Mie goreng Jawa', portion: '1 piring (250 g)', category: 'makanan_jadi', calories: 560, protein: 16, carbs: 72, fat: 22 },
   { id: 'kwetiau-goreng', name: 'Kwetiau goreng seafood', portion: '1 piring (250 g)', category: 'makanan_jadi', calories: 500, protein: 18, carbs: 66, fat: 18 },
   { id: 'tongseng-kambing', name: 'Tongseng kambing', portion: '1 porsi (200 g)', category: 'makanan_jadi', calories: 340, protein: 24, carbs: 12, fat: 22 },
+
+  // ===== Khas Ramadan (takjil / berbuka) =====
+  { id: 'kurma-3-butir', name: 'Kurma', portion: '3 butir (30 g)', category: 'buah', calories: 90, protein: 0.6, carbs: 22, fat: 0.1 },
+  { id: 'kolak-pisang', name: 'Kolak pisang', portion: '1 mangkuk (200 g)', category: 'jajanan', calories: 240, protein: 2, carbs: 45, fat: 6 },
+  { id: 'kolak-ubi', name: 'Kolak ubi', portion: '1 mangkuk (200 g)', category: 'jajanan', calories: 245, protein: 2, carbs: 48, fat: 5 },
+  { id: 'es-buah-sirup', name: 'Es buah (dengan sirup dan susu)', portion: '1 gelas (250 ml)', category: 'minuman', calories: 195, protein: 2, carbs: 40, fat: 3 },
+  { id: 'es-cendol-dawet', name: 'Es cendol / dawet', portion: '1 gelas (250 ml)', category: 'minuman', calories: 255, protein: 2, carbs: 42, fat: 9 },
+  { id: 'es-campur', name: 'Es campur', portion: '1 mangkuk (300 ml)', category: 'minuman', calories: 275, protein: 3, carbs: 55, fat: 5 },
+  { id: 'biji-salak', name: 'Biji salak (candil ubi)', portion: '1 mangkuk (150 g)', category: 'jajanan', calories: 210, protein: 2, carbs: 42, fat: 4 },
+  { id: 'bubur-sumsum', name: 'Bubur sumsum', portion: '1 mangkuk (150 g)', category: 'jajanan', calories: 175, protein: 2, carbs: 30, fat: 5 },
+  { id: 'es-teh-manis-jumbo', name: 'Es teh manis jumbo', portion: '1 gelas jumbo (500 ml)', category: 'minuman', calories: 200, protein: 0, carbs: 50, fat: 0 },
+  { id: 'sirup-merah', name: 'Es sirup merah', portion: '1 gelas (250 ml)', category: 'minuman', calories: 120, protein: 0, carbs: 30, fat: 0 },
+  { id: 'es-kelapa-muda', name: 'Es kelapa muda (dengan sirup)', portion: '1 gelas (300 ml)', category: 'minuman', calories: 125, protein: 1.5, carbs: 22, fat: 3.5 },
+  { id: 'es-timun-suri', name: 'Es timun suri', portion: '1 gelas (250 ml)', category: 'minuman', calories: 100, protein: 0.5, carbs: 25, fat: 0 },
 ];

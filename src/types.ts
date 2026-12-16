@@ -20,7 +20,8 @@ export type RecipeTag =
   | 'tanpa_santan'
   | 'hemat'
   | 'cepat'
-  | 'ramah_diabetes';
+  | 'ramah_diabetes'
+  | 'menu_ramadan'; // cocok untuk sahur / takjil / berbuka
 
 export interface Nutrition {
   calories: number; // kkal per porsi
@@ -202,4 +203,14 @@ export interface WorkoutLogEntry {
 export interface WeightEntry {
   date: string;
   weightKg: number;
+}
+
+export interface WaistEntry {
+  date: string;
+  cm: number;
+}
+
+export interface RamadanSettings {
+  enabled: boolean;
+  cityId: string; // id dari daftar kota di src/lib/ramadan.ts
 }

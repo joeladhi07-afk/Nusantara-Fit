@@ -7,7 +7,8 @@ import { foods } from '../data/foods';
 import { recipes } from '../data/recipes';
 import { todayKey } from '../lib/calc';
 import { notify } from '../lib/dialog';
-import { FOOD_CATEGORY_LABEL, MEAL_LABEL, MEAL_ORDER } from '../lib/labels';
+import { FOOD_CATEGORY_LABEL } from '../lib/labels';
+import { useMeals } from '../lib/useMeals';
 import { useStore } from '../store';
 import { colors } from '../theme';
 import type { FoodCategory, MealType } from '../types';
@@ -24,8 +25,14 @@ interface Pick {
 
 const CATEGORIES = Object.keys(FOOD_CATEGORY_LABEL) as FoodCategory[];
 
-function defaultMeal(): MealType {
+function defaultMeal(ramadan: boolean): MealType {
   const h = new Date().getHours();
+  if (ramadan) {
+    if (h < 6) return 'sarapan'; // sahur
+    if (h >= 17 && h < 19) return 'makan_malam'; // berbuka
+    if (h >= 19) return 'makan_siang'; // setelah tarawih
+    return 'camilan'; // takjil
+  }
   if (h < 10) return 'sarapan';
   if (h < 15) return 'makan_siang';
   if (h < 18) return 'camilan';
@@ -35,7 +42,9 @@ function defaultMeal(): MealType {
 export default function AddFood() {
   const params = useLocalSearchParams<{ meal?: MealType; date?: string }>();
   const addFood = useStore((s) => s.addFood);
-  const [meal, setMeal] = useState<MealType>(params.meal ?? defaultMeal());
+  const foodLog = useStore((s) => s.foodLog);
+  const meals = useMeals();
+  const [meal, setMeal] = useState<MealType>(params.meal ?? defaultMeal(meals.ramadan));
   const [source, setSource] = useState<'umum' | 'resep' | 'manual'>('umum');
   const [q, setQ] = useState('');
   const [cat, setCat] = useState<FoodCategory | null>(null);
@@ -53,6 +62,19 @@ export default function AddFood() {
     }
     return foods.filter((f) => (!cat || f.category === cat) && (!t || f.name.toLowerCase().includes(t)));
   }, [q, cat, source]);
+
+  // "Sering dicatat": 8 makanan paling sering, nilai gizi per 1 porsi dari catatan terakhirnya
+  const frequent = useMemo(() => {
+    const map = new Map<string, { count: number; last: (typeof foodLog)[number] }>();
+    for (const f of foodLog) {
+      const cur = map.get(f.name);
+      map.set(f.name, { count: (cur?.count ?? 0) + 1, last: f });
+    }
+    return [...map.values()]
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 8)
+      .map(({ last }) => last);
+  }, [foodLog]);
 
   const save = (item: Pick, s: number) => {
     addFood({
@@ -77,7 +99,29 @@ export default function AddFood() {
 
   const header = (
     <View style={{ gap: 10, marginBottom: 6 }}>
-      <Segmented value={meal} onChange={setMeal} options={MEAL_ORDER.map((m) => ({ value: m, label: MEAL_LABEL[m].replace('Makan ', '') }))} />
+      <Segmented value={meal} onChange={setMeal} options={meals.order.map((m) => ({ value: m, label: meals.label[m].replace('Makan ', '').replace('Setelah ', '') }))} />
+      {frequent.length > 0 && (
+        <View style={{ gap: 6 }}>
+          <Text style={{ fontWeight: '700', color: colors.text, fontSize: 13 }}>⭐ Sering dicatat — ketuk sekali untuk menambah</Text>
+          <ChipRow>
+            {frequent.map((f) => (
+              <Pressable
+                key={f.id}
+                onPress={() => {
+                  const { id: _id, ...rest } = f;
+                  addFood({ ...rest, date, meal });
+                  goBack();
+                }}
+                style={{ backgroundColor: colors.primarySoft, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}
+              >
+                <Text style={{ color: colors.primaryDark, fontWeight: '600', fontSize: 13 }}>
+                  + {f.name} · {f.calories}
+                </Text>
+              </Pressable>
+            ))}
+          </ChipRow>
+        </View>
+      )}
       <Segmented
         value={source}
         onChange={(v) => {

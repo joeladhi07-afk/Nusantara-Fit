@@ -6,7 +6,8 @@ import { notify } from '../../lib/dialog';
 import { Badge, Bullet, Button, Card, Empty, H2, Muted, Screen, Segmented, Stat } from '../../components/ui';
 import { recipes } from '../../data/recipes';
 import { rupiah, todayKey } from '../../lib/calc';
-import { MEAL_LABEL, MEAL_ORDER, TAG_LABEL } from '../../lib/labels';
+import { MEAL_LABEL, TAG_LABEL } from '../../lib/labels';
+import { useMeals } from '../../lib/useMeals';
 import { useStore } from '../../store';
 import { colors } from '../../theme';
 import type { MealType } from '../../types';
@@ -17,6 +18,7 @@ export default function RecipeDetail() {
   const favorites = useStore((s) => s.favorites);
   const toggleFavorite = useStore((s) => s.toggleFavorite);
   const addFood = useStore((s) => s.addFood);
+  const meals = useMeals();
   const [meal, setMeal] = useState<MealType>(recipe?.mealTypes[0] ?? 'makan_siang');
   const [portion, setPortion] = useState('1');
 
@@ -37,7 +39,7 @@ export default function RecipeDetail() {
       fat: Math.round(n.fat * p),
       sourceId: recipe.id,
     });
-    notify('Tercatat ✅', `${recipe.name} ditambahkan ke ${MEAL_LABEL[meal]} hari ini.`);
+    notify('Tercatat ✅', `${recipe.name} ditambahkan ke ${meals.label[meal]} hari ini.`);
     goBack();
   };
 
@@ -114,7 +116,7 @@ export default function RecipeDetail() {
 
       <Card>
         <H2>📝 Catat ke jurnal hari ini</H2>
-        <Segmented value={meal} onChange={setMeal} options={MEAL_ORDER.map((m) => ({ value: m, label: MEAL_LABEL[m].replace('Makan ', '') }))} />
+        <Segmented value={meal} onChange={setMeal} options={meals.order.map((m) => ({ value: m, label: meals.label[m].replace('Makan ', '').replace('Setelah ', '') }))} />
         <Segmented
           value={portion}
           onChange={setPortion}

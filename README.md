@@ -14,7 +14,11 @@ Aplikasi mobile (Android & iOS) untuk program diet dengan **resep sehat khas Nus
 | **Pustaka gerakan** | 59 gerakan dengan instruksi, tips, kesalahan umum, variasi mudah/sulit, nilai MET |
 | **Pemutar latihan** | Timer per gerakan & istirahat, hitung repetisi/set, getar (haptic), kalori terbakar berbasis MET × berat badan |
 | **Jurnal harian** | Catat makan per waktu makan, air minum, aktivitas cepat (jalan, jogging, sepeda, senam…), berat badan + grafik |
-| **Beranda** | Cincin kalori sisa, makro, air, streak, latihan hari ini, saran menu, tips harian |
+| **Beranda** | Cincin kalori sisa, makro, air, streak, latihan hari ini, saran menu (catat 1 ketuk), rangkuman 7 hari, tips harian |
+| **🌙 Mode Puasa Ramadan** | Jadwal imsak/subuh/berbuka/isya offline untuk 35 kota (metode Kemenag), hitung mundur, waktu makan Sahur · Takjil · Berbuka · Setelah Tarawih (35/10/35/20% kalori), 10 menu sahur & takjil sehat, 12 jajanan khas Ramadan, tips hidrasi 2-4-2 |
+| **Catat 1 ketuk** | Tombol "+ Catat" di saran menu, "↺ Ulangi kemarin" per waktu makan, daftar "⭐ Sering dicatat" |
+| **Lingkar pinggang** | Pencatatan & status obesitas sentral (> 90 cm pria / > 80 cm wanita) |
+| **Menu sesuai budget** | Anggaran harian Rp25 rb–75 rb, rencana makan menyesuaikan dan menampilkan rata-rata biaya |
 
 ## 🚀 Menjalankan
 
@@ -26,7 +30,8 @@ Aplikasi mobile (Android & iOS) untuk program diet dengan **resep sehat khas Nus
 
 ```powershell
 npm install
-npx expo start        # scan QR dengan aplikasi Expo Go di HP (Android/iOS)
+npx expo start        # scan QR dengan aplikasi Expo Go di HP (HP & PC harus satu Wi-Fi)
+npm run tunnel        # alternatif bila HP tidak bisa terhubung (lewat internet, pakai ngrok)
 npx expo start --web  # coba di browser
 npm run typecheck     # cek TypeScript
 ```
@@ -74,7 +79,9 @@ MCP di `.mcp.json`: **GitHub** (butuh env `GITHUB_PERSONAL_ACCESS_TOKEN`), **Pla
 
 ## 💡 Saran pengembangan berikutnya
 
-1. **Mode puasa Ramadan**: jadwal sahur/berbuka, menu takjil sehat, latihan ringan menjelang berbuka.
+Analisis kompetitor lengkap: [docs/riset-kompetitor.md](docs/riset-kompetitor.md).
+
+1. **Olahraga adaptif**: profil keluhan (lutut, punggung, hamil, lansia) → gerakan diganti otomatis; cek rasa berat setelah sesi.
 2. **Pengingat (notifikasi)**: minum air, waktu makan, jadwal latihan (`expo-notifications`).
 3. **Scan barcode** produk kemasan Indonesia & label gizi.
 4. **Foto & ilustrasi/GIF gerakan** agar teknik lebih jelas.

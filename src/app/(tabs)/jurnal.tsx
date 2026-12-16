@@ -4,10 +4,10 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 import { WeightChart } from '../../components/WeightChart';
 import { Button, Card, H2, Muted, ProgressBar, Screen, Stat, styles } from '../../components/ui';
 import { exercises } from '../../data/exercises';
-import { addDays, caloriesBurned, fmt, prettyDate, todayKey } from '../../lib/calc';
+import { addDays, caloriesBurned, fmt, prettyDate, shortDate, todayKey, waistStatus } from '../../lib/calc';
 import { confirm, notify } from '../../lib/dialog';
-import { MEAL_EMOJI, MEAL_LABEL, MEAL_ORDER } from '../../lib/labels';
 import { useDaySummary } from '../../lib/stats';
+import { useMeals } from '../../lib/useMeals';
 import { useStore } from '../../store';
 import { colors } from '../../theme';
 
@@ -27,9 +27,24 @@ export default function JournalScreen() {
   const allWorkouts = useStore((s) => s.workouts);
   const workouts = useMemo(() => allWorkouts.filter((w) => w.date === date), [allWorkouts, date]);
   const addWorkout = useStore((s) => s.addWorkout);
+  const foodLog = useStore((s) => s.foodLog);
+  const copyMeal = useStore((s) => s.copyMeal);
+  const waist = useStore((s) => s.waist);
+  const logWaist = useStore((s) => s.logWaist);
+  const meals = useMeals();
   const isToday = date === todayKey();
+  const yesterday = addDays(date, -1);
 
   const [weightInput, setWeightInput] = useState('');
+  const [waistInput, setWaistInput] = useState('');
+  const lastWaist = waist[waist.length - 1];
+
+  const saveWaist = () => {
+    const cm = Number(waistInput.replace(',', '.'));
+    if (!(cm >= 40 && cm <= 200)) return notify('Lingkar pinggang tidak valid', 'Masukkan angka 40–200 cm.');
+    logWaist(cm, date);
+    setWaistInput('');
+  };
   const [activity, setActivity] = useState(QUICK_ACTIVITIES[0]?.id ?? '');
   const [minutes, setMinutes] = useState('30');
 
@@ -69,9 +84,11 @@ export default function JournalScreen() {
       </Card>
 
       {/* Makanan per waktu makan */}
-      {MEAL_ORDER.map((meal) => {
+      {meals.order.map((meal) => {
         const items = sum.foods.filter((f) => f.meal === meal);
         const total = items.reduce((t, f) => t + f.calories, 0);
+        const prev = foodLog.filter((f) => f.date === yesterday && f.meal === meal);
+        const prevKcal = prev.reduce((t, f) => t + f.calories, 0);
         return (
           <Card key={meal}>
             <H2
@@ -81,9 +98,19 @@ export default function JournalScreen() {
                 </Pressable>
               }
             >
-              {MEAL_EMOJI[meal]} {MEAL_LABEL[meal]} <Text style={{ fontSize: 13, color: colors.muted, fontWeight: '500' }}>{total ? `· ${fmt(total)} kkal` : ''}</Text>
+              {meals.emoji[meal]} {meals.label[meal]} <Text style={{ fontSize: 13, color: colors.muted, fontWeight: '500' }}>{total ? `· ${fmt(total)} kkal` : ''}</Text>
             </H2>
             {items.length === 0 && <Muted>Belum ada catatan.</Muted>}
+            {items.length === 0 && prev.length > 0 && (
+              <Pressable
+                onPress={() => copyMeal(yesterday, date, meal)}
+                style={{ backgroundColor: colors.primarySoft, borderRadius: 10, paddingVertical: 9, paddingHorizontal: 12 }}
+              >
+                <Text style={{ color: colors.primaryDark, fontWeight: '700' }}>
+                  ↺ Ulangi kemarin: {prev.map((p) => p.name).join(', ')} · {fmt(prevKcal)} kkal
+                </Text>
+              </Pressable>
+            )}
             {items.map((f) => (
               <View key={f.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 }}>
                 <View style={{ flex: 1 }}>
@@ -167,6 +194,39 @@ export default function JournalScreen() {
           <Button title="Catat" onPress={saveWeight} />
         </View>
         <Muted>Timbang di pagi hari setelah buang air, sebelum makan, agar hasil konsisten.</Muted>
+      </Card>
+
+      {/* Lingkar pinggang */}
+      <Card>
+        <H2>📏 Lingkar pinggang</H2>
+        {lastWaist ? (
+          (() => {
+            const st = waistStatus(lastWaist.cm, profile.gender);
+            return (
+              <>
+                <Text style={{ color: colors.text }}>
+                  Terakhir: <Text style={{ fontWeight: '800' }}>{lastWaist.cm} cm</Text> ({shortDate(lastWaist.date)})
+                </Text>
+                <Text style={{ color: st.color, fontWeight: '700' }}>{st.label}</Text>
+              </>
+            );
+          })()
+        ) : (
+          <Muted>Lebih akurat dari berat badan untuk memantau lemak perut. Batas sehat: ≤ 90 cm (pria), ≤ 80 cm (wanita).</Muted>
+        )}
+        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+          <TextInput
+            value={waistInput}
+            onChangeText={setWaistInput}
+            keyboardType="decimal-pad"
+            placeholder={lastWaist ? `mis. ${lastWaist.cm}` : 'mis. 85'}
+            placeholderTextColor={colors.muted}
+            style={[styles.input, { flex: 1 }]}
+          />
+          <Text style={{ color: colors.muted }}>cm</Text>
+          <Button title="Catat" onPress={saveWaist} />
+        </View>
+        <Muted>Ukur sejajar pusar, setelah membuang napas, pita tidak menekan kulit. Cukup seminggu sekali.</Muted>
       </Card>
     </Screen>
   );

@@ -1,10 +1,12 @@
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import { RamadanCard } from '../../components/RamadanCard';
+import { WeeklySummaryCard } from '../../components/WeeklySummaryCard';
 import { Badge, Button, Card, H2, Muted, ProgressBar, Ring, Screen, Stat, styles } from '../../components/ui';
 import { bmi, bmiCategory, fmt, prettyDate, rupiah, todayKey } from '../../lib/calc';
-import { MEAL_EMOJI, MEAL_LABEL } from '../../lib/labels';
-import { planDay } from '../../lib/mealPlan';
+import { planDay, type PlannedMeal } from '../../lib/mealPlan';
+import { useMeals } from '../../lib/useMeals';
 import { useDaySummary, useStreak } from '../../lib/stats';
 import { estimateMinutes, getProgram, programToday } from '../../lib/workout';
 import { useStore } from '../../store';
@@ -25,11 +27,33 @@ export default function Home() {
   const active = useStore((s) => s.activeProgram);
   const seed = useStore((s) => s.mealPlanSeed);
   const setWater = useStore((s) => s.setWater);
+  const budget = useStore((s) => s.dailyBudget);
+  const foodLog = useStore((s) => s.foodLog);
+  const addFood = useStore((s) => s.addFood);
+  const meals = useMeals();
   const today = todayKey();
   const sum = useDaySummary(today);
   const streak = useStreak();
 
-  const plan = useMemo(() => planDay(today, sum.target.calories, seed), [today, sum.target.calories, seed]);
+  const plan = useMemo(
+    () => planDay(today, sum.target.calories, seed, new Set(), { ramadan: meals.ramadan, budget }),
+    [today, sum.target.calories, seed, meals.ramadan, budget],
+  );
+  const isLogged = (m: PlannedMeal) => foodLog.some((f) => f.date === today && f.meal === m.meal && f.sourceId === m.recipe.id);
+  const logPlanned = (m: PlannedMeal) => {
+    const n = m.recipe.nutrition;
+    addFood({
+      date: today,
+      meal: m.meal,
+      name: m.recipe.name,
+      servings: m.portion,
+      calories: Math.round(n.calories * m.portion),
+      protein: Math.round(n.protein * m.portion),
+      carbs: Math.round(n.carbs * m.portion),
+      fat: Math.round(n.fat * m.portion),
+      sourceId: m.recipe.id,
+    });
+  };
   const program = active ? getProgram(active.programId) : undefined;
   const pToday = program && active ? programToday(program, active.startDate, today) : null;
   const b = bmi(profile);
@@ -42,6 +66,8 @@ export default function Home() {
         <Text style={{ fontSize: 22, fontWeight: '800', color: colors.text }}>Halo, {profile.name}! 👋</Text>
         <Muted>{prettyDate(today)}</Muted>
       </View>
+
+      <RamadanCard />
 
       {/* Kalori hari ini */}
       <Card>
@@ -134,27 +160,44 @@ export default function Home() {
         >
           🍽️ Saran menu hari ini
         </H2>
-        {plan.meals.map((m) => (
-          <Pressable
-            key={m.meal}
-            onPress={() => router.push(`/resep/${m.recipe.id}`)}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}
-          >
-            <Text style={{ fontSize: 28 }}>{m.recipe.emoji}</Text>
-            <View style={{ flex: 1 }}>
-              <Muted>
-                {MEAL_EMOJI[m.meal]} {MEAL_LABEL[m.meal]}
-                {m.portion !== 1 ? ` · ${String(m.portion).replace('.', ',')} porsi` : ''}
-              </Muted>
-              <Text style={{ fontWeight: '600', color: colors.text }}>{m.recipe.name}</Text>
+        {plan.meals.map((m) => {
+          const logged = isLogged(m);
+          return (
+            <View key={m.meal} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
+              <Pressable onPress={() => router.push(`/resep/${m.recipe.id}`)} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Text style={{ fontSize: 28 }}>{m.recipe.emoji}</Text>
+                <View style={{ flex: 1 }}>
+                  <Muted>
+                    {meals.emoji[m.meal]} {meals.label[m.meal]} · {m.calories} kkal
+                    {m.portion !== 1 ? ` · ${String(m.portion).replace('.', ',')} porsi` : ''}
+                  </Muted>
+                  <Text style={{ fontWeight: '600', color: colors.text }}>{m.recipe.name}</Text>
+                </View>
+              </Pressable>
+              {/* catat 1 ketuk */}
+              <Pressable
+                accessibilityLabel={logged ? 'Sudah dicatat' : `Catat ${m.recipe.name}`}
+                disabled={logged}
+                onPress={() => logPlanned(m)}
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 8,
+                  borderRadius: 10,
+                  backgroundColor: logged ? colors.primary : colors.primarySoft,
+                }}
+              >
+                <Text style={{ color: logged ? '#fff' : colors.primaryDark, fontWeight: '800', fontSize: 12 }}>{logged ? '✓ Tercatat' : '+ Catat'}</Text>
+              </Pressable>
             </View>
-            <Text style={{ color: colors.muted, fontWeight: '600' }}>{m.calories} kkal</Text>
-          </Pressable>
-        ))}
+          );
+        })}
         <Muted>
           Total ±{fmt(plan.total.calories)} kkal · estimasi {rupiah(plan.total.cost)}
+          {budget ? ` (budget ${rupiah(budget)}/hari)` : ''}
         </Muted>
       </Card>
+
+      <WeeklySummaryCard />
 
       <Card style={{ backgroundColor: colors.accentSoft }}>
         <Text style={{ fontWeight: '700', color: colors.text }}>💡 Tips hari ini</Text>

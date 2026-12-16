@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import type { FoodLogEntry, Profile, WeightEntry, WorkoutLogEntry } from './types';
+import type { FoodLogEntry, MealType, Profile, RamadanSettings, WaistEntry, WeightEntry, WorkoutLogEntry } from './types';
 import { todayKey, uid } from './lib/calc';
 
 export interface ActiveProgram {
@@ -18,11 +18,19 @@ interface State {
   activeProgram: ActiveProgram | null;
   favorites: string[]; // id resep
   mealPlanSeed: number;
+  waist: WaistEntry[];
+  ramadan: RamadanSettings;
+  dailyBudget: number | null; // Rupiah per hari, null = tanpa batas
   hydrated: boolean;
 
   setProfile: (p: Profile) => void;
   addFood: (e: Omit<FoodLogEntry, 'id'>) => void;
   removeFood: (id: string) => void;
+  /** Salin semua catatan satu waktu makan dari tanggal lain (fitur "ulangi kemarin"). */
+  copyMeal: (fromDate: string, toDate: string, meal: MealType) => void;
+  logWaist: (cm: number, date?: string) => void;
+  setRamadan: (r: Partial<RamadanSettings>) => void;
+  setDailyBudget: (rp: number | null) => void;
   setWater: (date: string, glasses: number) => void;
   logWeight: (weightKg: number, date?: string) => void;
   addWorkout: (w: Omit<WorkoutLogEntry, 'id'>) => void;
@@ -42,6 +50,9 @@ const initial = {
   activeProgram: null,
   favorites: [],
   mealPlanSeed: 1,
+  waist: [],
+  ramadan: { enabled: false, cityId: 'jakarta' },
+  dailyBudget: null,
 };
 
 export const useStore = create<State>()(
@@ -62,6 +73,23 @@ export const useStore = create<State>()(
 
       addFood: (e) => set((s) => ({ foodLog: [...s.foodLog, { ...e, id: uid() }] })),
       removeFood: (id) => set((s) => ({ foodLog: s.foodLog.filter((f) => f.id !== id) })),
+
+      copyMeal: (fromDate, toDate, meal) =>
+        set((s) => {
+          const src = s.foodLog.filter((f) => f.date === fromDate && f.meal === meal);
+          return { foodLog: [...s.foodLog, ...src.map((f) => ({ ...f, id: uid(), date: toDate }))] };
+        }),
+
+      logWaist: (cm, date = todayKey()) =>
+        set((s) => {
+          const waist = s.waist.filter((w) => w.date !== date);
+          waist.push({ date, cm });
+          waist.sort((a, b) => a.date.localeCompare(b.date));
+          return { waist };
+        }),
+
+      setRamadan: (r) => set((s) => ({ ramadan: { ...s.ramadan, ...r } })),
+      setDailyBudget: (rp) => set({ dailyBudget: rp }),
 
       setWater: (date, glasses) => set((s) => ({ water: { ...s.water, [date]: Math.max(0, glasses) } })),
 

@@ -3,23 +3,29 @@ import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Button, Card, Chip, ChipRow, H2, Muted, Screen, Segmented } from '../components/ui';
 import { fmt, macroTargets, prettyDate, rupiah, todayKey } from '../lib/calc';
-import { MEAL_EMOJI, MEAL_LABEL } from '../lib/labels';
 import { planWeek, shoppingList } from '../lib/mealPlan';
+import { useMeals } from '../lib/useMeals';
 import { useStore } from '../store';
 import { colors } from '../theme';
+
+const BUDGETS: (number | null)[] = [null, 25000, 35000, 50000, 75000];
 
 export default function MealPlanScreen() {
   const profile = useStore((s) => s.profile)!;
   const seed = useStore((s) => s.mealPlanSeed);
   const shuffle = useStore((s) => s.shuffleMealPlan);
+  const budget = useStore((s) => s.dailyBudget);
+  const setBudget = useStore((s) => s.setDailyBudget);
+  const meals = useMeals();
   const [view, setView] = useState<'menu' | 'belanja'>('menu');
   const [dayIdx, setDayIdx] = useState(0);
   const [checked, setChecked] = useState<Set<string>>(new Set());
 
   const target = macroTargets(profile).calories;
-  const week = useMemo(() => planWeek(todayKey(), target, seed), [target, seed]);
+  const week = useMemo(() => planWeek(todayKey(), target, seed, { ramadan: meals.ramadan, budget }), [target, seed, meals.ramadan, budget]);
   const shop = useMemo(() => shoppingList(week), [week]);
   const weekCost = week.reduce((t, d) => t + d.total.cost, 0);
+  const overBudgetDays = budget ? week.filter((d) => d.total.cost > budget).length : 0;
   const day = week[dayIdx];
 
   return (
@@ -36,6 +42,19 @@ export default function MealPlanScreen() {
         <Text style={{ color: colors.text }}>
           Target <Text style={{ fontWeight: '800' }}>{fmt(target)} kkal/hari</Text> · estimasi biaya seminggu <Text style={{ fontWeight: '800' }}>{rupiah(weekCost)}</Text>
         </Text>
+        {meals.ramadan && <Muted>🌙 Mode Puasa aktif: menu disusun untuk sahur, takjil, berbuka, dan setelah tarawih.</Muted>}
+        <Text style={{ fontWeight: '700', color: colors.text, marginTop: 4 }}>💰 Anggaran makan per hari</Text>
+        <ChipRow>
+          {BUDGETS.map((b) => (
+            <Chip key={String(b)} label={b ? rupiah(b) : 'Tanpa batas'} active={budget === b} onPress={() => setBudget(b)} />
+          ))}
+        </ChipRow>
+        {budget ? (
+          <Muted>
+            Rata-rata {rupiah(weekCost / 7)}/hari.{' '}
+            {overBudgetDays > 0 ? `${overBudgetDays} hari masih sedikit di atas anggaran — porsi lauk bisa dikurangi atau ganti tempe/tahu.` : 'Semua hari sesuai anggaran 👍'}
+          </Muted>
+        ) : null}
         <Button title="🔀 Acak ulang menu" variant="outline" onPress={shuffle} />
       </Card>
 
@@ -50,7 +69,7 @@ export default function MealPlanScreen() {
           {day.meals.map((m) => (
             <Card key={m.meal} onPress={() => router.push(`/resep/${m.recipe.id}`)}>
               <Muted>
-                {MEAL_EMOJI[m.meal]} {MEAL_LABEL[m.meal]}
+                {meals.emoji[m.meal]} {meals.label[m.meal]}
               </Muted>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <Text style={{ fontSize: 34 }}>{m.recipe.emoji}</Text>

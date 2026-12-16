@@ -24,6 +24,41 @@ export const MEAL_SPLIT: Record<MealType, number> = {
   camilan: 0.1,
 };
 
+// ===== Mode Ramadan: slot penyimpanan sama, label & pembagian kalori berbeda =====
+// sarapan → Sahur, camilan → Takjil, makan_malam → Berbuka, makan_siang → Setelah tarawih
+export const RAMADAN_MEAL_LABEL: Record<MealType, string> = {
+  sarapan: 'Sahur',
+  camilan: 'Takjil',
+  makan_malam: 'Berbuka',
+  makan_siang: 'Setelah Tarawih',
+};
+export const RAMADAN_MEAL_EMOJI: Record<MealType, string> = {
+  sarapan: '🌌',
+  camilan: '🥤',
+  makan_malam: '🌇',
+  makan_siang: '🕌',
+};
+export const RAMADAN_MEAL_ORDER: MealType[] = ['sarapan', 'camilan', 'makan_malam', 'makan_siang'];
+export const RAMADAN_MEAL_SPLIT: Record<MealType, number> = {
+  sarapan: 0.35,
+  camilan: 0.1,
+  makan_malam: 0.35,
+  makan_siang: 0.2,
+};
+/** Jenis resep yang cocok untuk tiap slot saat Ramadan. */
+export const RAMADAN_POOL: Record<MealType, MealType[]> = {
+  sarapan: ['sarapan', 'makan_siang'],
+  camilan: ['camilan'],
+  makan_malam: ['makan_malam', 'makan_siang'],
+  makan_siang: ['sarapan'], // makan ringan setelah tarawih
+};
+
+export function mealConfig(ramadan: boolean) {
+  return ramadan
+    ? { ramadan, order: RAMADAN_MEAL_ORDER, label: RAMADAN_MEAL_LABEL, emoji: RAMADAN_MEAL_EMOJI, split: RAMADAN_MEAL_SPLIT }
+    : { ramadan, order: MEAL_ORDER, label: MEAL_LABEL, emoji: MEAL_EMOJI, split: MEAL_SPLIT };
+}
+
 export const TAG_LABEL: Record<RecipeTag, string> = {
   tinggi_protein: 'Tinggi protein',
   rendah_karbo: 'Rendah karbo',
@@ -34,6 +69,7 @@ export const TAG_LABEL: Record<RecipeTag, string> = {
   hemat: 'Hemat',
   cepat: 'Cepat',
   ramah_diabetes: 'Ramah diabetes',
+  menu_ramadan: 'Menu Ramadan',
 };
 
 export const MUSCLE_LABEL: Record<MuscleGroup, string> = {

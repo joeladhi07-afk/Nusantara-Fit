@@ -1,6 +1,6 @@
 import { recipes } from '../data/recipes';
 import type { MealType, Recipe } from '../types';
-import { MEAL_ORDER, MEAL_SPLIT } from './labels';
+import { mealConfig, RAMADAN_POOL } from './labels';
 import { addDays } from './calc';
 
 export interface PlannedMeal {
@@ -8,12 +8,19 @@ export interface PlannedMeal {
   recipe: Recipe;
   portion: number; // pengali porsi (0.5 – 2)
   calories: number;
+  cost: number;
 }
 
 export interface DayPlan {
   date: string;
   meals: PlannedMeal[];
   total: { calories: number; protein: number; carbs: number; fat: number; cost: number };
+}
+
+export interface PlanOptions {
+  ramadan?: boolean;
+  /** Anggaran makan per hari dalam Rupiah; null = tanpa batas. */
+  budget?: number | null;
 }
 
 /** PRNG deterministik agar rencana tidak berubah-ubah saat layar dirender ulang. */
@@ -29,27 +36,47 @@ function hash(str: string) {
   return Math.abs(h);
 }
 
-export function planDay(date: string, targetKcal: number, seed: number, avoid: Set<string> = new Set()): DayPlan {
+export function planDay(date: string, targetKcal: number, seed: number, avoid: Set<string> = new Set(), opts: PlanOptions = {}): DayPlan {
   const rand = rng(hash(date) + seed * 7919);
+  const cfg = mealConfig(!!opts.ramadan);
   const meals: PlannedMeal[] = [];
   const used = new Set<string>();
 
-  for (const meal of MEAL_ORDER) {
-    const target = targetKcal * MEAL_SPLIT[meal];
-    const pool = recipes.filter((r) => r.mealTypes.includes(meal) && !used.has(r.id));
-    // urutkan dari yang paling dekat target (setelah disesuaikan porsinya), hindari yang dipakai kemarin
+  for (const meal of cfg.order) {
+    const target = targetKcal * cfg.split[meal];
+    const slotBudget = opts.budget ? opts.budget * cfg.split[meal] : null;
+    const accepted = opts.ramadan ? RAMADAN_POOL[meal] : [meal];
+    const pool = recipes.filter((r) => r.mealTypes.some((t) => accepted.includes(t)) && !used.has(r.id));
+
     const scored = pool
       .map((r) => {
         const portion = portionFor(r, target);
-        const diff = Math.abs(r.nutrition.calories * portion - target) / target;
-        const penalty = avoid.has(r.id) ? 0.5 : 0;
-        return { r, portion, score: diff + penalty + rand() * 0.35 };
+        const cost = r.costPerServing * portion;
+        let score = Math.abs(r.nutrition.calories * portion - target) / target;
+        if (avoid.has(r.id)) score += 0.5; // hindari menu kemarin
+        if (slotBudget && cost > slotBudget) score += ((cost - slotBudget) / slotBudget) * 2; // lewat anggaran
+        if (opts.ramadan && r.tags.includes('menu_ramadan')) score -= 0.25; // utamakan menu khusus Ramadan
+        return { r, portion, cost, score: score + rand() * 0.35 };
       })
       .sort((a, b) => a.score - b.score);
     const pick = scored[0];
     if (!pick) continue;
     used.add(pick.r.id);
-    meals.push({ meal, recipe: pick.r, portion: pick.portion, calories: Math.round(pick.r.nutrition.calories * pick.portion) });
+    meals.push({ meal, recipe: pick.r, portion: pick.portion, calories: Math.round(pick.r.nutrition.calories * pick.portion), cost: pick.cost });
+  }
+
+  // koreksi: porsi dibulatkan per 0,5 sehingga total bisa melebihi target — kurangi porsi yang paling berlebih
+  const sumKcal = () => meals.reduce((t, m) => t + m.calories, 0);
+  for (let guard = 0; guard < 4 && sumKcal() > targetKcal * 1.08; guard++) {
+    const candidates = meals
+      .filter((m) => m.portion > 0.5)
+      .map((m) => ({ m, over: m.calories - targetKcal * cfg.split[m.meal] }))
+      .sort((a, b) => b.over - a.over);
+    const c = candidates[0];
+    if (!c || c.over <= 0) break;
+    c.m.portion -= 0.5;
+    c.m.calories = Math.round(c.m.recipe.nutrition.calories * c.m.portion);
+    c.m.cost = c.m.recipe.costPerServing * c.m.portion;
   }
 
   const total = meals.reduce(
@@ -58,7 +85,7 @@ export function planDay(date: string, targetKcal: number, seed: number, avoid: S
       protein: t.protein + m.recipe.nutrition.protein * m.portion,
       carbs: t.carbs + m.recipe.nutrition.carbs * m.portion,
       fat: t.fat + m.recipe.nutrition.fat * m.portion,
-      cost: t.cost + m.recipe.costPerServing * m.portion,
+      cost: t.cost + m.cost,
     }),
     { calories: 0, protein: 0, carbs: 0, fat: 0, cost: 0 },
   );
@@ -67,14 +94,15 @@ export function planDay(date: string, targetKcal: number, seed: number, avoid: S
 
 function portionFor(r: Recipe, target: number) {
   const raw = target / r.nutrition.calories;
-  return Math.min(2, Math.max(0.5, Math.round(raw * 2) / 2));
+  const snackOnly = r.mealTypes.every((t) => t === 'camilan');
+  return Math.min(snackOnly ? 1.5 : 2, Math.max(0.5, Math.round(raw * 2) / 2));
 }
 
-export function planWeek(startDate: string, targetKcal: number, seed: number): DayPlan[] {
+export function planWeek(startDate: string, targetKcal: number, seed: number, opts: PlanOptions = {}): DayPlan[] {
   const days: DayPlan[] = [];
   let avoid = new Set<string>();
   for (let i = 0; i < 7; i++) {
-    const d = planDay(addDays(startDate, i), targetKcal, seed, avoid);
+    const d = planDay(addDays(startDate, i), targetKcal, seed, avoid, opts);
     avoid = new Set(d.meals.map((m) => m.recipe.id));
     days.push(d);
   }

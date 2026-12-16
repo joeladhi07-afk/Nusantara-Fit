@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import { Text, View } from 'react-native';
-import { Button, Card, H2, Muted, Screen, Stat } from '../../components/ui';
-import { ACTIVITY_LABEL, bmi, bmiCategory, bmr, fmt, macroTargets, tdee, waterTargetGlasses, weeksToGoal } from '../../lib/calc';
+import { Button, Card, Chip, ChipRow, H2, Muted, Screen, Segmented, Stat } from '../../components/ui';
+import { ACTIVITY_LABEL, bmi, bmiCategory, bmr, fmt, macroTargets, tdee, waistStatus, waterTargetGlasses, weeksToGoal } from '../../lib/calc';
 import { confirm } from '../../lib/dialog';
+import { CITIES, TZ_LABEL } from '../../lib/ramadan';
 import { useStore } from '../../store';
 import { colors } from '../../theme';
 
@@ -14,6 +15,12 @@ export default function ProfileScreen() {
   const foodLog = useStore((s) => s.foodLog);
   const weights = useStore((s) => s.weights);
   const resetAll = useStore((s) => s.resetAll);
+  const ramadan = useStore((s) => s.ramadan);
+  const setRamadan = useStore((s) => s.setRamadan);
+  const waist = useStore((s) => s.waist);
+  const lastWaist = waist[waist.length - 1];
+  // kota terpilih ditaruh paling depan agar terlihat
+  const cities = [...CITIES].sort((a, b) => (a.id === ramadan.cityId ? -1 : b.id === ramadan.cityId ? 1 : 0));
 
   const m = macroTargets(profile);
   const b = bmi(profile);
@@ -52,6 +59,11 @@ export default function ProfileScreen() {
           <Stat label="TDEE" value={fmt(tdee(profile))} unit="kkal" />
         </View>
         <Text style={{ color: cat.color, fontWeight: '700', textAlign: 'center' }}>{cat.label}</Text>
+        {lastWaist && (
+          <Text style={{ color: waistStatus(lastWaist.cm, profile.gender).color, textAlign: 'center' }}>
+            Lingkar pinggang {lastWaist.cm} cm — {waistStatus(lastWaist.cm, profile.gender).label}
+          </Text>
+        )}
         <Muted>BMR = energi saat istirahat total. TDEE = energi harian termasuk aktivitas. BMI memakai standar Asia-Pasifik.</Muted>
       </Card>
 
@@ -77,6 +89,28 @@ export default function ProfileScreen() {
           <Stat label="Kalori terbakar" value={fmt(totalBurn)} unit="kkal" />
           <Stat label="Makanan dicatat" value={String(foodLog.length)} />
         </View>
+      </Card>
+
+      <Card>
+        <H2>🌙 Mode Puasa Ramadan</H2>
+        <Segmented
+          value={ramadan.enabled ? 'on' : 'off'}
+          onChange={(v) => setRamadan({ enabled: v === 'on' })}
+          options={[
+            { value: 'off', label: 'Nonaktif' },
+            { value: 'on', label: 'Aktif' },
+          ]}
+        />
+        <Muted>
+          Saat aktif: waktu makan menjadi Sahur · Takjil · Berbuka · Setelah Tarawih (35/10/35/20% kalori), rencana makan memakai menu khusus Ramadan, dan Beranda
+          menampilkan hitung mundur imsak/berbuka.
+        </Muted>
+        <Text style={{ fontWeight: '700', color: colors.text }}>Kota untuk jadwal imsak & berbuka</Text>
+        <ChipRow>
+          {cities.map((c) => (
+            <Chip key={c.id} label={`${c.name} (${TZ_LABEL[c.tz]})`} active={ramadan.cityId === c.id} onPress={() => setRamadan({ cityId: c.id })} />
+          ))}
+        </ChipRow>
       </Card>
 
       <Button title="✏️ Ubah profil & target" variant="outline" onPress={() => router.push('/onboarding')} />

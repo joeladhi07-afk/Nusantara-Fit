@@ -70,6 +70,14 @@ export function caloriesBurned(met: number, weightKg: number, seconds: number): 
   return met * weightKg * (seconds / 3600);
 }
 
+/** Obesitas sentral (Kemenkes): lingkar perut > 90 cm pria, > 80 cm wanita. */
+export function waistStatus(cm: number, gender: Profile['gender']) {
+  const limit = gender === 'pria' ? 90 : 80;
+  return cm > limit
+    ? { limit, ok: false, label: `Di atas batas sehat (${limit} cm) — risiko obesitas sentral`, color: '#F97316' }
+    : { limit, ok: true, label: `Dalam batas sehat (≤ ${limit} cm)`, color: '#10B981' };
+}
+
 export function weeksToGoal(p: Profile): number | null {
   if (p.goal === 'jaga' || p.weeklyRateKg <= 0) return null;
   const diff = Math.abs(p.weightKg - p.targetWeightKg);
