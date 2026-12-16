@@ -2,8 +2,10 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { goBack } from '../../lib/nav';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { notify } from '../../lib/dialog';
-import { Badge, Bullet, Button, Card, Empty, H2, Muted, Screen, Segmented, Stat } from '../../components/ui';
+import { toast } from '../../components/Toast';
+import { VideoCard } from '../../components/VideoCard';
+import { recipeVideos } from '../../lib/videos';
+import { Badge, Bullet, Button, Card, Empty, H2, IconCircle, Muted, Screen, Segmented, Stat } from '../../components/ui';
 import { recipes } from '../../data/recipes';
 import { rupiah, todayKey } from '../../lib/calc';
 import { MEAL_LABEL, TAG_LABEL } from '../../lib/labels';
@@ -39,7 +41,7 @@ export default function RecipeDetail() {
       fat: Math.round(n.fat * p),
       sourceId: recipe.id,
     });
-    notify('Tercatat ✅', `${recipe.name} ditambahkan ke ${meals.label[meal]} hari ini.`);
+    toast(`✓ ${recipe.name} tercatat di ${meals.label[meal]}`);
     goBack();
   };
 
@@ -49,14 +51,19 @@ export default function RecipeDetail() {
         options={{
           title: recipe.name,
           headerRight: () => (
-            <Pressable onPress={() => toggleFavorite(recipe.id)} hitSlop={10}>
+            <Pressable
+              onPress={() => toggleFavorite(recipe.id)}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel={fav ? 'Hapus dari favorit' : 'Tambah ke favorit'}
+            >
               <Text style={{ fontSize: 22 }}>{fav ? '❤️' : '🤍'}</Text>
             </Pressable>
           ),
         }}
       />
       <View style={{ alignItems: 'center', gap: 6 }}>
-        <Text style={{ fontSize: 64 }}>{recipe.emoji}</Text>
+        <IconCircle emoji={recipe.emoji} bg={colors.primarySoft} size={104} />
         <Text style={{ fontSize: 22, fontWeight: '800', color: colors.text, textAlign: 'center' }}>{recipe.name}</Text>
         <Muted>📍 {recipe.origin}</Muted>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center' }}>
@@ -107,7 +114,13 @@ export default function RecipeDetail() {
         ))}
       </Card>
 
-      <Card style={{ backgroundColor: colors.primarySoft }}>
+      <VideoCard
+        title="🎬 Video cara memasak"
+        videos={recipeVideos(recipe)}
+        note="Video dari kreator YouTube. Takaran minyak, santan, dan gula bisa berbeda — ikuti bahan di atas agar kalorinya sesuai."
+      />
+
+      <Card style={{ backgroundColor: colors.primaryTint, borderColor: colors.primarySoft }}>
         <H2>💚 Kenapa sehat untuk diet?</H2>
         {recipe.dietTips.map((t, k) => (
           <Bullet key={k}>{t}</Bullet>
@@ -122,7 +135,7 @@ export default function RecipeDetail() {
           onChange={setPortion}
           options={['0.5', '1', '1.5', '2'].map((p) => ({ value: p, label: `${p.replace('.', ',')} porsi` }))}
         />
-        <Button title={`Catat · ${Math.round(n.calories * Number(portion))} kkal`} onPress={log} />
+        <Button icon="add-circle" title={`Catat · ${Math.round(n.calories * Number(portion))} kkal`} onPress={log} />
       </Card>
     </Screen>
   );

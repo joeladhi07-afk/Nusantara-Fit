@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ToastHost } from '../components/Toast';
 import { useReminderSync } from '../lib/notifications';
 import { useStore } from '../store';
 import { colors } from '../theme';
@@ -29,8 +30,9 @@ export default function RootLayout() {
       <Stack
         screenOptions={{
           headerTintColor: colors.primaryDark,
-          headerTitleStyle: { fontWeight: '700' },
-          headerStyle: { backgroundColor: colors.card },
+          headerTitleStyle: { fontWeight: '800', color: colors.text },
+          headerStyle: { backgroundColor: colors.bg },
+          headerShadowVisible: false,
           contentStyle: { backgroundColor: colors.bg },
         }}
       >
@@ -44,6 +46,7 @@ export default function RootLayout() {
         <Stack.Screen name="tambah-makanan" options={{ title: 'Catat Makanan', presentation: 'modal' }} />
         <Stack.Screen name="pengingat" options={{ title: 'Pengingat' }} />
       </Stack>
+      <ToastHost />
     </SafeAreaProvider>
   );
 }

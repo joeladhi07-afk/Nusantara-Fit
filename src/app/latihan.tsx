@@ -3,7 +3,9 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { goBack } from '../lib/nav';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
-import { Button, Card, Empty, Muted, ProgressBar, Screen } from '../components/ui';
+import { Button, Card, Empty, IconCircle, Muted, ProgressBar, Screen } from '../components/ui';
+import { openVideo } from '../components/VideoCard';
+import { exerciseVideos } from '../lib/videos';
 import { caloriesBurned, todayKey } from '../lib/calc';
 import { confirm, notify } from '../lib/dialog';
 import { applyProgression, buildSteps, getProgram, type Step } from '../lib/workout';
@@ -122,7 +124,7 @@ export default function WorkoutPlayer() {
           <Muted>
             {step.section} · Set {step.set}/{step.totalSets}
           </Muted>
-          <Text style={{ fontSize: 64 }}>{step.exercise.emoji}</Text>
+          <IconCircle emoji={step.exercise.emoji} bg={colors.primaryTint} size={110} />
           <Text style={{ fontSize: 22, fontWeight: '800', color: colors.text, textAlign: 'center' }}>{step.exercise.name}</Text>
           {step.item.durationSec ? (
             <Text style={{ fontSize: 56, fontWeight: '800', color: colors.primary }}>
@@ -132,9 +134,22 @@ export default function WorkoutPlayer() {
             <Text style={{ fontSize: 48, fontWeight: '800', color: colors.primary }}>{step.item.reps} rep</Text>
           )}
           <Muted style={{ textAlign: 'center' }}>{step.exercise.instructions[0]}</Muted>
-          <Pressable onPress={() => router.push(`/gerakan/${step.exercise.id}`)}>
-            <Text style={{ color: colors.primary, fontWeight: '700' }}>Lihat cara lengkap ›</Text>
-          </Pressable>
+          <View style={{ flexDirection: 'row', gap: 20, marginTop: 4 }}>
+            <Pressable onPress={() => router.push(`/gerakan/${step.exercise.id}`)} hitSlop={10} accessibilityRole="link">
+              <Text style={{ color: colors.primary, fontWeight: '700' }}>📋 Cara lengkap ›</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                setPaused(true);
+                void openVideo(exerciseVideos(step.exercise)[0].url);
+              }}
+              hitSlop={10}
+              accessibilityRole="link"
+              accessibilityLabel={`Video ${step.exercise.name}, latihan dijeda`}
+            >
+              <Text style={{ color: '#E11D48', fontWeight: '700' }}>▶ Video ›</Text>
+            </Pressable>
+          </View>
         </Card>
       )}
 

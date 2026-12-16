@@ -1,13 +1,15 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
-import { Badge, Card, Chip, ChipRow, Empty, H2, Muted, ProgressBar, Screen, Segmented, styles } from '../../components/ui';
+import { VideoRow } from '../../components/VideoCard';
+import { Badge, Card, Chip, ChipRow, Empty, GradientCard, H2, IconCircle, Muted, ProgressBar, Screen, Segmented, styles } from '../../components/ui';
 import { exercises } from '../../data/exercises';
 import { programs } from '../../data/programs';
 import { daysBetween, todayKey } from '../../lib/calc';
 import { EQUIPMENT_LABEL, GOAL_LABEL, LEVEL_LABEL, MUSCLE_LABEL, SAFETY_NOTE } from '../../lib/labels';
+import { FOLLOW_ALONG } from '../../lib/videos';
 import { useStore } from '../../store';
-import { colors } from '../../theme';
+import { colors, gradients, radius } from '../../theme';
 import type { Level, MuscleGroup } from '../../types';
 
 const MUSCLES = Object.keys(MUSCLE_LABEL) as MuscleGroup[];
@@ -19,7 +21,7 @@ const LEVEL_COLOR: Record<Level, [string, string]> = {
 };
 
 export default function WorkoutScreen() {
-  const [tab, setTab] = useState<'program' | 'gerakan'>('program');
+  const [tab, setTab] = useState<'program' | 'gerakan' | 'video'>('program');
   return (
     <Screen>
       <Segmented
@@ -27,10 +29,11 @@ export default function WorkoutScreen() {
         onChange={setTab}
         options={[
           { value: 'program', label: '📅 Program' },
-          { value: 'gerakan', label: '🤸 Pustaka gerakan' },
+          { value: 'gerakan', label: '🤸 Gerakan' },
+          { value: 'video', label: '🎬 Video' },
         ]}
       />
-      {tab === 'program' ? <ProgramList /> : <ExerciseLibrary />}
+      {tab === 'program' ? <ProgramList /> : tab === 'gerakan' ? <ExerciseLibrary /> : <VideoLibrary />}
     </Screen>
   );
 }
@@ -45,9 +48,10 @@ function ProgramList() {
   return (
     <>
       {activeProgram && active && (
-        <Card style={{ borderWidth: 2, borderColor: colors.primary }} onPress={() => router.push(`/program/${activeProgram.id}`)}>
-          <Badge label="PROGRAM AKTIF" />
-          <Text style={{ fontSize: 17, fontWeight: '800', color: colors.text }}>
+        <Card style={{ padding: 0, borderWidth: 0 }} onPress={() => router.push(`/program/${activeProgram.id}`)} accessibilityLabel={`Program aktif ${activeProgram.name}`}>
+          <GradientCard colors={gradients.hero} style={{ borderRadius: radius.lg }}>
+          <Text style={{ color: 'rgba(255,255,255,0.85)', fontWeight: '800', fontSize: 12, letterSpacing: 0.5 }}>PROGRAM AKTIF</Text>
+          <Text style={{ fontSize: 19, fontWeight: '800', color: '#fff' }}>
             {activeProgram.emoji} {activeProgram.name}
           </Text>
           {(() => {
@@ -56,13 +60,14 @@ function ProgramList() {
             const total = activeProgram.durationWeeks * activeProgram.daysPerWeek;
             return (
               <>
-                <Muted>
+                <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>
                   Minggu {week} dari {activeProgram.durationWeeks} · {done}/{total} sesi selesai
-                </Muted>
-                <ProgressBar value={done} max={total} />
+                </Text>
+                <ProgressBar value={done} max={total} color="#fff" track="rgba(255,255,255,0.25)" />
               </>
             );
           })()}
+          </GradientCard>
         </Card>
       )}
 
@@ -76,7 +81,7 @@ function ProgramList() {
       {list.map((p) => (
         <Card key={p.id} onPress={() => router.push(`/program/${p.id}`)}>
           <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-            <Text style={{ fontSize: 40 }}>{p.emoji}</Text>
+            <IconCircle emoji={p.emoji} bg={LEVEL_COLOR[p.level][1]} size={56} />
             <View style={{ flex: 1, gap: 4 }}>
               <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>{p.name}</Text>
               <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
@@ -94,7 +99,7 @@ function ProgramList() {
         </Card>
       ))}
 
-      <Card style={{ backgroundColor: '#FEF2F2' }}>
+      <Card style={{ backgroundColor: '#FEF2F2', borderColor: colors.redSoft }}>
         <Text style={{ fontWeight: '700', color: colors.red }}>⚠️ Keselamatan</Text>
         <Text style={{ color: colors.text, lineHeight: 20 }}>{SAFETY_NOTE}</Text>
       </Card>
@@ -124,7 +129,7 @@ function ExerciseLibrary() {
       {list.map((e) => (
         <Card key={e.id} onPress={() => router.push(`/gerakan/${e.id}`)} style={{ paddingVertical: 12 }}>
           <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-            <Text style={{ fontSize: 30 }}>{e.emoji}</Text>
+            <IconCircle emoji={e.emoji} bg={colors.blueSoft} size={44} />
             <View style={{ flex: 1, gap: 3 }}>
               <Text style={{ fontWeight: '700', color: colors.text }}>{e.name}</Text>
               <Muted>
@@ -135,6 +140,30 @@ function ExerciseLibrary() {
           </View>
         </Card>
       ))}
+    </>
+  );
+}
+
+function VideoLibrary() {
+  return (
+    <>
+      <Card>
+        <H2>🎬 Ikut latihan bareng video</H2>
+        <Muted>Pilih sesuai kondisimu. Tombol membuka hasil pencarian YouTube, jadi kamu bisa memilih instruktur dan durasi yang paling cocok.</Muted>
+        {FOLLOW_ALONG.map((v) => (
+          <VideoRow key={v.url} v={v} emoji={v.emoji} />
+        ))}
+      </Card>
+      <Card style={{ backgroundColor: colors.blueSoft, borderColor: '#BAE6FD' }}>
+        <Text style={{ fontWeight: '800', color: colors.text }}>💡 Video per gerakan</Text>
+        <Text style={{ color: colors.text, lineHeight: 20 }}>
+          Buka tab Gerakan lalu pilih salah satu gerakan — di bagian "Video contoh gerakan" ada tutorial teknik yang benar dan kesalahan umum.
+        </Text>
+      </Card>
+      <Card style={{ backgroundColor: '#FEF2F2', borderColor: colors.redSoft }}>
+        <Text style={{ fontWeight: '700', color: colors.red }}>⚠️ Keselamatan</Text>
+        <Text style={{ color: colors.text, lineHeight: 20 }}>{SAFETY_NOTE}</Text>
+      </Card>
     </>
   );
 }

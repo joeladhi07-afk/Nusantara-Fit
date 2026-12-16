@@ -9,6 +9,7 @@ import { confirm, notify } from '../lib/dialog';
 import { searchFoods } from '../lib/foodSearch';
 import { FOOD_CATEGORY_LABEL } from '../lib/labels';
 import { goBack } from '../lib/nav';
+import { toast } from '../components/Toast';
 import { useMeals } from '../lib/useMeals';
 import { useStore } from '../store';
 import { colors } from '../theme';
@@ -105,6 +106,7 @@ export default function AddFood() {
       fat: Math.round(item.fat * s),
       sourceId: item.id,
     });
+    toast(`✓ ${item.name} tercatat · ${Math.round(item.calories * s)} kkal`);
     goBack();
   };
 
@@ -197,6 +199,7 @@ export default function AddFood() {
                 onPress={() => {
                   const { id: _id, ...rest } = f;
                   addFood({ ...rest, date, meal });
+                  toast(`✓ ${f.name} tercatat · ${f.calories} kkal`);
                   goBack();
                 }}
                 style={{ backgroundColor: colors.primarySoft, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}

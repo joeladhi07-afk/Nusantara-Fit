@@ -90,7 +90,7 @@ export default function RecipesScreen() {
               </Muted>
               <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
                 <Badge label={`${r.nutrition.calories} kkal`} color={colors.accent} bg={colors.accentSoft} />
-                <Badge label={`P ${r.nutrition.protein} g`} color={colors.protein} bg="#FEE2E2" />
+                <Badge label={`P ${r.nutrition.protein} g`} color={colors.protein} bg="#FCE7F3" />
                 <Badge label={rupiah(r.costPerServing)} color={colors.muted} bg={colors.bg} />
               </View>
             </View>

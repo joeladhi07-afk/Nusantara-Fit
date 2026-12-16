@@ -1,8 +1,10 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { Text, View } from 'react-native';
-import { Badge, Bullet, Card, Empty, H2, Muted, Screen } from '../../components/ui';
+import { VideoCard } from '../../components/VideoCard';
+import { Badge, Bullet, Card, Empty, H2, IconCircle, Muted, Screen } from '../../components/ui';
 import { caloriesBurned } from '../../lib/calc';
 import { EQUIPMENT_LABEL, LEVEL_LABEL, MUSCLE_LABEL } from '../../lib/labels';
+import { exerciseVideos } from '../../lib/videos';
 import { getExercise } from '../../lib/workout';
 import { useStore } from '../../store';
 import { colors } from '../../theme';
@@ -17,7 +19,7 @@ export default function ExerciseDetail() {
     <Screen>
       <Stack.Screen options={{ title: ex.name }} />
       <View style={{ alignItems: 'center', gap: 6 }}>
-        <Text style={{ fontSize: 64 }}>{ex.emoji}</Text>
+        <IconCircle emoji={ex.emoji} bg={colors.blueSoft} size={104} />
         <Text style={{ fontSize: 22, fontWeight: '800', color: colors.text }}>{ex.name}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center' }}>
           <Badge label={LEVEL_LABEL[ex.level]} />
@@ -31,7 +33,7 @@ export default function ExerciseDetail() {
       </View>
       <Muted style={{ textAlign: 'center' }}>{ex.description}</Muted>
 
-      <Card style={{ backgroundColor: colors.accentSoft }}>
+      <Card style={{ backgroundColor: colors.accentSoft, borderColor: '#FED7AA' }}>
         <Text style={{ color: colors.text }}>
           🔥 MET {ex.met} — sekitar <Text style={{ fontWeight: '800' }}>{caloriesBurned(ex.met, weight, 600).toFixed(0)} kkal</Text> per 10 menit untuk berat {weight} kg.
         </Text>
@@ -45,13 +47,18 @@ export default function ExerciseDetail() {
           </Bullet>
         ))}
       </Card>
-      <Card style={{ backgroundColor: colors.primarySoft }}>
+      <VideoCard
+        title="🎬 Video contoh gerakan"
+        videos={exerciseVideos(ex)}
+        note="Tonton dulu tekniknya, lalu mulai pelan dengan repetisi sedikit. Hentikan bila terasa nyeri tajam."
+      />
+      <Card style={{ backgroundColor: colors.primaryTint, borderColor: colors.primarySoft }}>
         <H2>✅ Tips</H2>
         {ex.tips.map((s, i) => (
           <Bullet key={i}>{s}</Bullet>
         ))}
       </Card>
-      <Card style={{ backgroundColor: '#FEF2F2' }}>
+      <Card style={{ backgroundColor: '#FEF2F2', borderColor: colors.redSoft }}>
         <H2>❌ Kesalahan umum</H2>
         {ex.commonMistakes.map((s, i) => (
           <Bullet key={i}>{s}</Bullet>
