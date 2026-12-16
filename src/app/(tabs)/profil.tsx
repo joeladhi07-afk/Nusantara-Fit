@@ -1,0 +1,97 @@
+import { router } from 'expo-router';
+import { Text, View } from 'react-native';
+import { Button, Card, H2, Muted, Screen, Stat } from '../../components/ui';
+import { ACTIVITY_LABEL, bmi, bmiCategory, bmr, fmt, macroTargets, tdee, waterTargetGlasses, weeksToGoal } from '../../lib/calc';
+import { confirm } from '../../lib/dialog';
+import { useStore } from '../../store';
+import { colors } from '../../theme';
+
+const GOAL_TEXT = { turun: 'Menurunkan berat badan', jaga: 'Menjaga berat badan', naik: 'Menaikkan berat badan' };
+
+export default function ProfileScreen() {
+  const profile = useStore((s) => s.profile)!;
+  const workouts = useStore((s) => s.workouts);
+  const foodLog = useStore((s) => s.foodLog);
+  const weights = useStore((s) => s.weights);
+  const resetAll = useStore((s) => s.resetAll);
+
+  const m = macroTargets(profile);
+  const b = bmi(profile);
+  const cat = bmiCategory(b);
+  const weeks = weeksToGoal(profile);
+  const startWeight = weights[0]?.weightKg ?? profile.weightKg;
+  const change = profile.weightKg - startWeight;
+  const totalBurn = workouts.reduce((t, w) => t + w.caloriesBurned, 0);
+  const totalMin = workouts.reduce((t, w) => t + w.minutes, 0);
+
+  return (
+    <Screen>
+      <View style={{ alignItems: 'center', gap: 4 }}>
+        <Text style={{ fontSize: 56 }}>{profile.gender === 'pria' ? '🧑' : '👩'}</Text>
+        <Text style={{ fontSize: 22, fontWeight: '800', color: colors.text }}>{profile.name}</Text>
+        <Muted>
+          {profile.age} th · {profile.heightCm} cm · {profile.weightKg} kg
+        </Muted>
+      </View>
+
+      <Card>
+        <H2>🎯 Target</H2>
+        <Text style={{ color: colors.text }}>
+          {GOAL_TEXT[profile.goal]}
+          {profile.goal !== 'jaga' ? ` ke ${profile.targetWeightKg} kg (${String(profile.weeklyRateKg).replace('.', ',')} kg/minggu)` : ''}
+        </Text>
+        {weeks ? <Muted>Perkiraan waktu: ±{weeks} minggu</Muted> : null}
+        <Muted>Aktivitas: {ACTIVITY_LABEL[profile.activity]}</Muted>
+      </Card>
+
+      <Card>
+        <H2>📊 Angka tubuhmu</H2>
+        <View style={{ flexDirection: 'row' }}>
+          <Stat label="BMI" value={b.toFixed(1)} color={cat.color} />
+          <Stat label="BMR" value={fmt(bmr(profile))} unit="kkal" />
+          <Stat label="TDEE" value={fmt(tdee(profile))} unit="kkal" />
+        </View>
+        <Text style={{ color: cat.color, fontWeight: '700', textAlign: 'center' }}>{cat.label}</Text>
+        <Muted>BMR = energi saat istirahat total. TDEE = energi harian termasuk aktivitas. BMI memakai standar Asia-Pasifik.</Muted>
+      </Card>
+
+      <Card>
+        <H2>🍽️ Target harian</H2>
+        <View style={{ flexDirection: 'row' }}>
+          <Stat label="Kalori" value={fmt(m.calories)} unit="kkal" color={colors.accent} />
+          <Stat label="Protein" value={String(m.protein)} unit="g" color={colors.protein} />
+          <Stat label="Karbo" value={String(m.carbs)} unit="g" color={colors.carbs} />
+          <Stat label="Lemak" value={String(m.fat)} unit="g" color={colors.fat} />
+        </View>
+        <Muted>Air minum: {waterTargetGlasses(profile)} gelas/hari.</Muted>
+      </Card>
+
+      <Card>
+        <H2>🏅 Pencapaian</H2>
+        <View style={{ flexDirection: 'row' }}>
+          <Stat label="Perubahan BB" value={`${change > 0 ? '+' : ''}${change.toFixed(1)}`} unit="kg" color={change <= 0 ? colors.primary : colors.accent} />
+          <Stat label="Sesi olahraga" value={String(workouts.length)} />
+          <Stat label="Menit" value={fmt(totalMin)} />
+        </View>
+        <View style={{ flexDirection: 'row' }}>
+          <Stat label="Kalori terbakar" value={fmt(totalBurn)} unit="kkal" />
+          <Stat label="Makanan dicatat" value={String(foodLog.length)} />
+        </View>
+      </Card>
+
+      <Button title="✏️ Ubah profil & target" variant="outline" onPress={() => router.push('/onboarding')} />
+      <Button title="🗓️ Rencana makan & daftar belanja" variant="outline" onPress={() => router.push('/rencana-makan')} />
+      <Button
+        title="Hapus semua data"
+        variant="ghost"
+        onPress={() =>
+          confirm('Hapus semua data?', 'Profil, jurnal makan, berat badan, dan riwayat latihan akan dihapus permanen dari HP ini.', 'Hapus', () => {
+            resetAll();
+            router.replace('/onboarding');
+          }, true)
+        }
+      />
+      <Muted style={{ textAlign: 'center' }}>NusantaraFit v1.0 · Data tersimpan hanya di perangkatmu.</Muted>
+    </Screen>
+  );
+}
