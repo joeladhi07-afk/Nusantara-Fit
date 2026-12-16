@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { Text, View } from 'react-native';
 import { Button, Card, Chip, ChipRow, H2, Muted, Screen, Segmented, Stat } from '../../components/ui';
-import { ACTIVITY_LABEL, bmi, bmiCategory, bmr, fmt, macroTargets, tdee, waistStatus, waterTargetGlasses, weeksToGoal } from '../../lib/calc';
+import { SafetyNotices } from '../../components/SafetyNotices';
+import { ACTIVITY_LABEL, bmi, bmiCategory, bmr, CONDITION_LABEL, fmt, healthSafety, macroTargets, tdee, waistStatus, waterTargetGlasses, weeksToGoal } from '../../lib/calc';
 import { confirm } from '../../lib/dialog';
 import { CITIES, TZ_LABEL } from '../../lib/ramadan';
 import { useStore } from '../../store';
@@ -22,6 +23,7 @@ export default function ProfileScreen() {
   // kota terpilih ditaruh paling depan agar terlihat
   const cities = [...CITIES].sort((a, b) => (a.id === ramadan.cityId ? -1 : b.id === ramadan.cityId ? 1 : 0));
 
+  const safety = healthSafety(profile, { ramadan: ramadan.enabled });
   const m = macroTargets(profile);
   const b = bmi(profile);
   const cat = bmiCategory(b);
@@ -44,11 +46,13 @@ export default function ProfileScreen() {
       <Card>
         <H2>🎯 Target</H2>
         <Text style={{ color: colors.text }}>
-          {GOAL_TEXT[profile.goal]}
-          {profile.goal !== 'jaga' ? ` ke ${profile.targetWeightKg} kg (${String(profile.weeklyRateKg).replace('.', ',')} kg/minggu)` : ''}
+          {GOAL_TEXT[safety.goal]}
+          {safety.goal !== 'jaga' ? ` ke ${safety.targetWeightKg} kg (${String(safety.weeklyRateKg).replace('.', ',')} kg/minggu)` : ''}
         </Text>
         {weeks ? <Muted>Perkiraan waktu: ±{weeks} minggu</Muted> : null}
         <Muted>Aktivitas: {ACTIVITY_LABEL[profile.activity]}</Muted>
+        {profile.conditions?.length ? <Muted>Kondisi: {profile.conditions.map((c) => CONDITION_LABEL[c]).join(', ')}</Muted> : null}
+        <SafetyNotices notices={safety.notices} />
       </Card>
 
       <Card>

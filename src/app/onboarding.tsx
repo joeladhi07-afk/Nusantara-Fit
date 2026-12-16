@@ -2,13 +2,15 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { notify } from '../lib/dialog';
-import { Button, Card, Field, H1, Muted, Screen, Segmented, styles } from '../components/ui';
-import { ACTIVITY_LABEL, bmi, bmiCategory, macroTargets, weeksToGoal } from '../lib/calc';
+import { SafetyNotices } from '../components/SafetyNotices';
+import { Button, Card, Chip, Field, H1, Muted, Screen, Segmented, styles } from '../components/ui';
+import { ACTIVITY_LABEL, bmi, bmiCategory, CONDITION_LABEL, healthSafety, macroTargets, weeksToGoal } from '../lib/calc';
 import { useStore } from '../store';
 import { colors } from '../theme';
-import type { ActivityLevel, Gender, Goal, Profile } from '../types';
+import type { ActivityLevel, Gender, Goal, HealthCondition, Profile } from '../types';
 
 const ACTIVITIES = Object.keys(ACTIVITY_LABEL) as ActivityLevel[];
+const CONDITIONS = Object.keys(CONDITION_LABEL) as HealthCondition[];
 
 export default function Onboarding() {
   const existing = useStore((s) => s.profile);
@@ -22,7 +24,12 @@ export default function Onboarding() {
   const [target, setTarget] = useState(String(existing?.targetWeightKg ?? ''));
   const [activity, setActivity] = useState<ActivityLevel>(existing?.activity ?? 'ringan');
   const [goal, setGoal] = useState<Goal>(existing?.goal ?? 'turun');
-  const [rate, setRate] = useState(existing?.weeklyRateKg ?? 0.5);
+  const [rate, setRate] = useState(existing?.weeklyRateKg || 0.5);
+  const [conditions, setConditions] = useState<HealthCondition[]>(existing?.conditions ?? []);
+  const ramadan = useStore((s) => s.ramadan.enabled);
+
+  const toggleCondition = (c: HealthCondition) =>
+    setConditions((cur) => (cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c]));
 
   const num = (s: string) => Number(s.replace(',', '.'));
   const valid = num(age) >= 13 && num(age) <= 90 && num(height) >= 120 && num(height) <= 230 && num(weight) >= 30 && num(weight) <= 250;
@@ -38,8 +45,10 @@ export default function Onboarding() {
         activity,
         goal,
         weeklyRateKg: goal === 'jaga' ? 0 : rate,
+        conditions: gender === 'wanita' ? conditions : conditions.filter((c) => c !== 'hamil' && c !== 'menyusui'),
       }
     : null;
+  const safety = draft ? healthSafety(draft, { ramadan }) : null;
 
   const save = () => {
     if (!draft) {
@@ -138,6 +147,16 @@ export default function Onboarding() {
         ))}
       </Card>
 
+      <Card>
+        <Text style={styles.label}>Kondisi kesehatan (opsional, boleh lebih dari satu)</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {CONDITIONS.filter((c) => gender === 'wanita' || (c !== 'hamil' && c !== 'menyusui')).map((c) => (
+            <Chip key={c} label={CONDITION_LABEL[c]} active={conditions.includes(c)} onPress={() => toggleCondition(c)} />
+          ))}
+        </View>
+        <Muted>Dipakai untuk menyesuaikan target agar aman. Data hanya tersimpan di HP-mu.</Muted>
+      </Card>
+
       {draft && macros && (
         <Card style={{ backgroundColor: colors.primarySoft }}>
           <Text style={styles.h2}>Hasil perhitungan</Text>
@@ -151,6 +170,7 @@ export default function Onboarding() {
             Protein {macros.protein} g · Karbo {macros.carbs} g · Lemak {macros.fat} g
           </Text>
           {weeks ? <Muted>Perkiraan mencapai target: ±{weeks} minggu.</Muted> : null}
+          {safety && <SafetyNotices notices={safety.notices} />}
         </Card>
       )}
 

@@ -4,7 +4,8 @@ import { Pressable, Text, View } from 'react-native';
 import { RamadanCard } from '../../components/RamadanCard';
 import { WeeklySummaryCard } from '../../components/WeeklySummaryCard';
 import { Badge, Button, Card, H2, Muted, ProgressBar, Ring, Screen, Stat, styles } from '../../components/ui';
-import { bmi, bmiCategory, fmt, prettyDate, rupiah, todayKey } from '../../lib/calc';
+import { SafetyNotices } from '../../components/SafetyNotices';
+import { bmi, bmiCategory, fmt, healthSafety, prettyDate, rupiah, todayKey } from '../../lib/calc';
 import { planDay, type PlannedMeal } from '../../lib/mealPlan';
 import { useMeals } from '../../lib/useMeals';
 import { useDaySummary, useStreak } from '../../lib/stats';
@@ -24,6 +25,11 @@ const TIPS = [
 
 export default function Home() {
   const profile = useStore((s) => s.profile)!;
+  const ramadanOn = useStore((s) => s.ramadan.enabled);
+  const importantNotices = useMemo(
+    () => healthSafety(profile, { ramadan: ramadanOn }).notices.filter((n) => n.level !== 'info'),
+    [profile, ramadanOn],
+  );
   const active = useStore((s) => s.activeProgram);
   const seed = useStore((s) => s.mealPlanSeed);
   const setWater = useStore((s) => s.setWater);
@@ -66,6 +72,13 @@ export default function Home() {
         <Text style={{ fontSize: 22, fontWeight: '800', color: colors.text }}>Halo, {profile.name}! 👋</Text>
         <Muted>{prettyDate(today)}</Muted>
       </View>
+
+      {importantNotices.length > 0 && (
+        <Pressable onPress={() => router.push('/profil')}>
+          <SafetyNotices notices={importantNotices} compact />
+          <Text style={{ color: colors.muted, fontSize: 12, marginTop: 4 }}>Ketuk untuk melihat penjelasan di Profil ›</Text>
+        </Pressable>
+      )}
 
       <RamadanCard />
 

@@ -176,7 +176,10 @@ export interface Profile {
   activity: ActivityLevel;
   goal: Goal;
   weeklyRateKg: number; // target perubahan per minggu, mis. 0.5
+  conditions?: HealthCondition[]; // opsional: profil lama belum punya
 }
+
+export type HealthCondition = 'hamil' | 'menyusui' | 'diabetes' | 'jantung' | 'ginjal' | 'gangguan_makan';
 
 export interface FoodLogEntry {
   id: string;

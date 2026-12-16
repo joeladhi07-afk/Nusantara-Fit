@@ -4,7 +4,7 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 import { WeightChart } from '../../components/WeightChart';
 import { Button, Card, H2, Muted, ProgressBar, Screen, Stat, styles } from '../../components/ui';
 import { exercises } from '../../data/exercises';
-import { addDays, caloriesBurned, fmt, prettyDate, shortDate, todayKey, waistStatus } from '../../lib/calc';
+import { addDays, caloriesBurned, fmt, healthSafety, prettyDate, shortDate, todayKey, waistStatus } from '../../lib/calc';
 import { confirm, notify } from '../../lib/dialog';
 import { useDaySummary } from '../../lib/stats';
 import { useMeals } from '../../lib/useMeals';
@@ -20,6 +20,7 @@ export default function JournalScreen() {
   const [date, setDate] = useState(todayKey());
   const sum = useDaySummary(date);
   const profile = useStore((s) => s.profile)!;
+  const safeGoal = useMemo(() => healthSafety(profile), [profile]);
   const removeFood = useStore((s) => s.removeFood);
   const setWater = useStore((s) => s.setWater);
   const weights = useStore((s) => s.weights);
@@ -180,7 +181,7 @@ export default function JournalScreen() {
       {/* Berat badan */}
       <Card>
         <H2>⚖️ Berat badan</H2>
-        <WeightChart data={weights} target={profile.goal !== 'jaga' ? profile.targetWeightKg : undefined} />
+        <WeightChart data={weights} target={safeGoal.goal !== 'jaga' ? safeGoal.targetWeightKg : undefined} />
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
           <TextInput
             value={weightInput}
