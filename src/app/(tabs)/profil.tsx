@@ -29,6 +29,7 @@ export default function ProfileScreen() {
   const cities = [...CITIES].sort((a, b) => (a.id === ramadan.cityId ? -1 : b.id === ramadan.cityId ? 1 : 0));
 
   const lastBackupAt = useStore((s) => s.lastBackupAt);
+  const reminderOn = useStore((s) => s.reminders.enabled);
   const restoreBackup = useStore((s) => s.restoreBackup);
   const [busy, setBusy] = useState(false);
   const loggedDays = new Set(foodLog.map((f) => f.date)).size;
@@ -181,6 +182,11 @@ export default function ProfileScreen() {
         <Button title="⬇️ Pulihkan dari file cadangan" variant="outline" onPress={doImport} disabled={busy} />
       </Card>
 
+      <Button
+        title={`🔔 Pengingat ${reminderOn ? '(aktif)' : '(nonaktif)'}`}
+        variant={reminderOn ? 'outline' : 'primary'}
+        onPress={() => router.push('/pengingat')}
+      />
       <Button title="✏️ Ubah profil & target" variant="outline" onPress={() => router.push('/onboarding')} />
       <Button title="🗓️ Rencana makan & daftar belanja" variant="outline" onPress={() => router.push('/rencana-makan')} />
       <Button

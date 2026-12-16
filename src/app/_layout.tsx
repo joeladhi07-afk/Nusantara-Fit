@@ -2,8 +2,14 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useReminderSync } from '../lib/notifications';
 import { useStore } from '../store';
 import { colors } from '../theme';
+
+function ReminderSync() {
+  useReminderSync();
+  return null;
+}
 
 export default function RootLayout() {
   const hydrated = useStore((s) => s.hydrated);
@@ -19,6 +25,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
+      <ReminderSync />
       <Stack
         screenOptions={{
           headerTintColor: colors.primaryDark,
@@ -35,6 +42,7 @@ export default function RootLayout() {
         <Stack.Screen name="latihan" options={{ title: 'Latihan', headerBackVisible: true }} />
         <Stack.Screen name="rencana-makan" options={{ title: 'Rencana Makan Mingguan' }} />
         <Stack.Screen name="tambah-makanan" options={{ title: 'Catat Makanan', presentation: 'modal' }} />
+        <Stack.Screen name="pengingat" options={{ title: 'Pengingat' }} />
       </Stack>
     </SafeAreaProvider>
   );

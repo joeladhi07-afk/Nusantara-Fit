@@ -36,7 +36,15 @@
         }
       ],
       "expo-font",
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-notifications",
+        {
+          "color": "#059669",
+          "defaultChannel": "pengingat",
+          "enableRemoteNotifications": false
+        }
+      ]
     ]
   }
 }

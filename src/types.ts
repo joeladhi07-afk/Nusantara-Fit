@@ -219,6 +219,17 @@ export interface WaistEntry {
   cm: number;
 }
 
+/** Pengingat lokal (notifikasi di HP). Jam dalam format "HH:MM" waktu HP. */
+export interface ReminderSettings {
+  enabled: boolean; // sakelar utama
+  meals: { on: boolean; sarapan: string; makan_siang: string; makan_malam: string };
+  water: { on: boolean; start: string; end: string; everyHours: number };
+  workout: { on: boolean; time: string };
+  weigh: { on: boolean; weekday: number; time: string }; // weekday 1 = Senin … 7 = Minggu
+  ramadan: { on: boolean; sahurMinutesBefore: number }; // sahur (sebelum imsak), berbuka, minum malam
+  backup: boolean;
+}
+
 export interface RamadanSettings {
   enabled: boolean;
   cityId: string; // id dari daftar kota di src/lib/ramadan.ts

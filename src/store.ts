@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import type { CustomFood, FoodLogEntry, MealType, Profile, RamadanSettings, WaistEntry, WeightEntry, WorkoutLogEntry } from './types';
+import type { CustomFood, FoodLogEntry, MealType, Profile, RamadanSettings, ReminderSettings, WaistEntry, WeightEntry, WorkoutLogEntry } from './types';
 import { todayKey, uid } from './lib/calc';
 
 export interface ActiveProgram {
@@ -22,6 +22,7 @@ interface State {
   ramadan: RamadanSettings;
   dailyBudget: number | null; // Rupiah per hari, null = tanpa batas
   customFoods: CustomFood[]; // "Makanan saya"
+  reminders: ReminderSettings;
   lastBackupAt: string | null; // ISO, waktu terakhir ekspor cadangan
   hydrated: boolean;
 
@@ -36,6 +37,7 @@ interface State {
   /** Simpan/ubah makanan buatan pengguna; mengembalikan id-nya. */
   saveCustomFood: (f: Omit<CustomFood, 'id' | 'createdAt'>, id?: string) => string;
   removeCustomFood: (id: string) => void;
+  setReminders: (patch: Partial<ReminderSettings>) => void;
   setWater: (date: string, glasses: number) => void;
   logWeight: (weightKg: number, date?: string) => void;
   addWorkout: (w: Omit<WorkoutLogEntry, 'id'>) => void;
@@ -53,6 +55,16 @@ interface State {
 export type BackupData = Omit<State, 'hydrated' | 'lastBackupAt' | ActionKeys>;
 type ActionKeys = { [K in keyof State]: State[K] extends (...args: never[]) => unknown ? K : never }[keyof State];
 
+export const DEFAULT_REMINDERS: ReminderSettings = {
+  enabled: false,
+  meals: { on: true, sarapan: '07:00', makan_siang: '12:00', makan_malam: '18:30' },
+  water: { on: true, start: '08:00', end: '20:00', everyHours: 2 },
+  workout: { on: true, time: '16:30' },
+  weigh: { on: true, weekday: 1, time: '06:30' },
+  ramadan: { on: true, sahurMinutesBefore: 60 },
+  backup: true,
+};
+
 const initial: BackupData = {
   profile: null,
   foodLog: [],
@@ -66,6 +78,7 @@ const initial: BackupData = {
   ramadan: { enabled: false, cityId: 'jakarta' },
   dailyBudget: null,
   customFoods: [],
+  reminders: DEFAULT_REMINDERS,
 };
 
 export const INITIAL_DATA: BackupData = initial;
@@ -116,6 +129,7 @@ export const useStore = create<State>()(
         });
         return finalId;
       },
+      setReminders: (patch) => set((s) => ({ reminders: { ...s.reminders, ...patch } })),
       removeCustomFood: (id) => set((s) => ({ customFoods: s.customFoods.filter((c) => c.id !== id) })),
 
       setWater: (date, glasses) => set((s) => ({ water: { ...s.water, [date]: Math.max(0, glasses) } })),
