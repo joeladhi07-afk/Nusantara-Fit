@@ -1,14 +1,19 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Button, Card, Chip, ChipRow, H2, Muted, Screen, Segmented, Stat } from '../../components/ui';
 import { SafetyNotices } from '../../components/SafetyNotices';
 import { ACTIVITY_LABEL, bmi, bmiCategory, bmr, CONDITION_LABEL, fmt, healthSafety, macroTargets, tdee, waistStatus, waterTargetGlasses, weeksToGoal } from '../../lib/calc';
-import { confirm } from '../../lib/dialog';
+import { exportBackup, pickBackup } from '../../lib/backup';
+import { confirm, notify } from '../../lib/dialog';
 import { CITIES, TZ_LABEL } from '../../lib/ramadan';
 import { useStore } from '../../store';
 import { colors } from '../../theme';
 
-const GOAL_TEXT = { turun: 'Menurunkan berat badan', jaga: 'Menjaga berat badan', naik: 'Menaikkan berat badan' };
+const fmtDateTime = (iso: string) =>
+  new Date(iso).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+const GOAL_TEXT ={ turun: 'Menurunkan berat badan', jaga: 'Menjaga berat badan', naik: 'Menaikkan berat badan' };
 
 export default function ProfileScreen() {
   const profile = useStore((s) => s.profile)!;
@@ -22,6 +27,50 @@ export default function ProfileScreen() {
   const lastWaist = waist[waist.length - 1];
   // kota terpilih ditaruh paling depan agar terlihat
   const cities = [...CITIES].sort((a, b) => (a.id === ramadan.cityId ? -1 : b.id === ramadan.cityId ? 1 : 0));
+
+  const lastBackupAt = useStore((s) => s.lastBackupAt);
+  const restoreBackup = useStore((s) => s.restoreBackup);
+  const [busy, setBusy] = useState(false);
+  const loggedDays = new Set(foodLog.map((f) => f.date)).size;
+  const backupStale = lastBackupAt ? Date.now() - Date.parse(lastBackupAt) > 30 * 86400000 : loggedDays >= 3;
+
+  const doExport = async () => {
+    setBusy(true);
+    try {
+      await exportBackup();
+    } catch (e) {
+      notify('Gagal menyimpan cadangan', e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const doImport = async () => {
+    setBusy(true);
+    try {
+      const res = await pickBackup();
+      if (!res) return;
+      if (!res.ok) return notify('Tidak bisa dipulihkan', res.error);
+      const s = res.summary;
+      const parts = [`${s.foods} catatan makan (${s.days} hari)`, `${s.workouts} sesi olahraga`, `${s.weights} data berat`];
+      confirm(
+        'Pulihkan cadangan?',
+        `Cadangan milik ${s.name}${s.exportedAt ? `, dibuat ${fmtDateTime(s.exportedAt)}` : ''}: ${parts.join(', ')}.` +
+          (s.skipped ? ` ${s.skipped} entri rusak akan dilewati.` : '') +
+          '\n\nSemua data di HP ini akan DIGANTI dengan isi cadangan.',
+        'Pulihkan',
+        () => {
+          restoreBackup(res.data);
+          notify('Berhasil ✅', 'Data dari cadangan sudah dipulihkan.');
+        },
+        true,
+      );
+    } catch (e) {
+      notify('Gagal membaca file', e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const safety = healthSafety(profile, { ramadan: ramadan.enabled });
   const m = macroTargets(profile);
@@ -117,13 +166,27 @@ export default function ProfileScreen() {
         </ChipRow>
       </Card>
 
+      <Card>
+        <H2>💾 Cadangan data</H2>
+        <Muted>
+          Semua catatan hanya tersimpan di HP ini. Simpan cadangan secara berkala (kirim ke WhatsApp sendiri atau Google Drive) agar tidak hilang saat ganti HP
+          atau aplikasi terhapus.
+        </Muted>
+        <Text style={{ color: backupStale ? colors.accent : colors.text, fontWeight: '600' }}>
+          {lastBackupAt ? `Terakhir dicadangkan: ${fmtDateTime(lastBackupAt)}` : 'Belum pernah dicadangkan'}
+          {backupStale ? ' — saatnya mencadangkan lagi' : ''}
+        </Text>
+        <Button title={busy ? 'Memproses…' : '⬆️ Simpan cadangan'} onPress={doExport} disabled={busy} />
+        <Button title="⬇️ Pulihkan dari file cadangan" variant="outline" onPress={doImport} disabled={busy} />
+      </Card>
+
       <Button title="✏️ Ubah profil & target" variant="outline" onPress={() => router.push('/onboarding')} />
       <Button title="🗓️ Rencana makan & daftar belanja" variant="outline" onPress={() => router.push('/rencana-makan')} />
       <Button
         title="Hapus semua data"
         variant="ghost"
         onPress={() =>
-          confirm('Hapus semua data?', 'Profil, jurnal makan, berat badan, dan riwayat latihan akan dihapus permanen dari HP ini.', 'Hapus', () => {
+          confirm('Hapus semua data?', 'Profil, jurnal makan, berat badan, dan riwayat latihan akan dihapus permanen dari HP ini. Simpan cadangan dulu bila masih ingin menyimpannya.', 'Hapus', () => {
             resetAll();
             router.replace('/onboarding');
           }, true)

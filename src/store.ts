@@ -21,6 +21,7 @@ interface State {
   waist: WaistEntry[];
   ramadan: RamadanSettings;
   dailyBudget: number | null; // Rupiah per hari, null = tanpa batas
+  lastBackupAt: string | null; // ISO, waktu terakhir ekspor cadangan
   hydrated: boolean;
 
   setProfile: (p: Profile) => void;
@@ -39,9 +40,16 @@ interface State {
   toggleFavorite: (recipeId: string) => void;
   shuffleMealPlan: () => void;
   resetAll: () => void;
+  /** Ganti seluruh data dengan isi file cadangan (sudah divalidasi). */
+  restoreBackup: (data: BackupData) => void;
+  markBackedUp: () => void;
 }
 
-const initial = {
+/** Data yang ikut dicadangkan: semua state tersimpan kecuali penanda teknis. */
+export type BackupData = Omit<State, 'hydrated' | 'lastBackupAt' | ActionKeys>;
+type ActionKeys = { [K in keyof State]: State[K] extends (...args: never[]) => unknown ? K : never }[keyof State];
+
+const initial: BackupData = {
   profile: null,
   foodLog: [],
   water: {},
@@ -55,10 +63,13 @@ const initial = {
   dailyBudget: null,
 };
 
+export const INITIAL_DATA: BackupData = initial;
+
 export const useStore = create<State>()(
   persist(
     (set) => ({
       ...initial,
+      lastBackupAt: null,
       hydrated: false,
 
       setProfile: (p) =>
@@ -117,7 +128,9 @@ export const useStore = create<State>()(
 
       shuffleMealPlan: () => set((s) => ({ mealPlanSeed: s.mealPlanSeed + 1 })),
 
-      resetAll: () => set({ ...initial }),
+      resetAll: () => set({ ...initial, lastBackupAt: null }),
+      restoreBackup: (data) => set({ ...initial, ...data }),
+      markBackedUp: () => set({ lastBackupAt: new Date().toISOString() }),
     }),
     {
       name: 'nusantara-fit',

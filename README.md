@@ -18,6 +18,8 @@ Aplikasi mobile (Android & iOS) untuk program diet dengan **resep sehat khas Nus
 | **🌙 Mode Puasa Ramadan** | Jadwal imsak/subuh/berbuka/isya offline untuk 35 kota (metode Kemenag), hitung mundur, waktu makan Sahur · Takjil · Berbuka · Setelah Tarawih (35/10/35/20% kalori), 10 menu sahur & takjil sehat, 12 jajanan khas Ramadan, tips hidrasi 2-4-2 |
 | **Catat 1 ketuk** | Tombol "+ Catat" di saran menu, "↺ Ulangi kemarin" per waktu makan, daftar "⭐ Sering dicatat" |
 | **Lingkar pinggang** | Pencatatan & status obesitas sentral (> 90 cm pria / > 80 cm wanita) |
+| **Pengaman kesehatan** | Tanpa defisit kalori untuk usia < 18, BMI < 18,5, hamil, menyusui, riwayat gangguan makan; target berat ≥ BMI 18,5; laju dibatasi; peringatan diabetes/jantung/ginjal |
+| **Cadangan data** | Ekspor ke file `.json` (bagikan ke WhatsApp/Drive) dan pulihkan dari file, dengan validasi isi |
 | **Menu sesuai budget** | Anggaran harian Rp25 rb–75 rb, rencana makan menyesuaikan dan menampilkan rata-rata biaya |
 
 ## 🚀 Menjalankan
